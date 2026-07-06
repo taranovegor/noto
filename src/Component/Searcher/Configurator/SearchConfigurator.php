@@ -7,41 +7,28 @@ use App\Component\Searcher\Definition\SortDefinition;
 use App\Component\Searcher\Enum\OperatorInterface;
 
 /**
- * Configurator for defining searchable fields and pagination constraints.
- *
- * Used within SearchDefinition::configure() to declare:
- * - Allowed filters and their operators
- * - Allowed sortable fields
- * - Pagination constraints
- *
- * Field names use the AbstractDefinition structure:
- * - name: API field name (what clients use)
- * - property: entity property/database column name (what gets used in queries)
+ * Declares the filters, sorts, and pagination a SearchDefinition allows.
+ * Field names follow AbstractDefinition: `name` (API) vs `property` (DB).
  */
 class SearchConfigurator
 {
-    /** @var array<string, FilterDefinition> Allowed filterable fields indexed by API name */
+    /** @var array<string, FilterDefinition> */
     private array $filterDefinitions = [];
 
-    /** @var array<string, SortDefinition> Allowed sortable fields indexed by API name */
+    /** @var array<string, SortDefinition> */
     private array $sortDefinitions = [];
 
-    /** Whether this search returns paginated results (opt-in via paginate()) */
     private bool $paginable = false;
 
-    /** Maximum records per request (0 = unlimited) */
+    private bool $limitable = false;
+
+    /** Maximum records per request (0 = unlimited). */
     private int $maxLimit = 100;
 
-    /** Default limit if not specified by client */
     private int $defaultLimit = 20;
 
     /**
-     * Register a filterable field with allowed operators.
-     *
-     * @param string                   $name      The API field name (what clients send)
-     * @param array<OperatorInterface> $operators List of allowed operators
-     *
-     * @return FilterDefinition The filter definition (for further configuration if needed)
+     * @param array<OperatorInterface> $operators
      */
     public function addFilter(string $name, array $operators = []): FilterDefinition
     {
@@ -51,13 +38,6 @@ class SearchConfigurator
         return $definition;
     }
 
-    /**
-     * Register a sortable field.
-     *
-     * @param string $name The API field name (what clients send)
-     *
-     * @return SortDefinition The sort definition (for further configuration if needed)
-     */
     public function addSortable(string $name): SortDefinition
     {
         $definition = new SortDefinition($name);
@@ -67,19 +47,25 @@ class SearchConfigurator
     }
 
     /**
-     * Enable pagination for this search and set its limits.
-     *
-     * Pagination is opt-in: without this call the search returns a plain list with no
-     * pagination metadata (and no COUNT query).
-     *
-     * @param int $maxLimit     Maximum limit allowed (0 = no hard limit)
-     * @param int $defaultLimit Default limit if not specified by client
-     *
-     * @return $this
+     * Pagination is opt-in: without it the search returns a plain list, no COUNT.
      */
     public function paginable(int $maxLimit = 100, int $defaultLimit = 20): self
     {
         $this->paginable = true;
+        $this->maxLimit = $maxLimit;
+        $this->defaultLimit = $defaultLimit;
+
+        return $this;
+    }
+
+    /**
+     * Like paginable(), but bounded without a COUNT and without pagination metadata.
+     * Intended for server-driven slicing: the client's limit/offset are not advertised
+     * in OpenAPI and are typically overridden by the caller (see ReviewQueueBuilder).
+     */
+    public function limitable(int $maxLimit = 100, int $defaultLimit = 20): self
+    {
+        $this->limitable = true;
         $this->maxLimit = $maxLimit;
         $this->defaultLimit = $defaultLimit;
 
@@ -91,53 +77,38 @@ class SearchConfigurator
         return $this->paginable;
     }
 
-    /**
-     * Check if a field has been configured as filterable.
-     */
+    public function isLimitable(): bool
+    {
+        return $this->limitable;
+    }
+
     public function isFilterAllowed(string $name): bool
     {
         return isset($this->filterDefinitions[$name]);
     }
 
-    /**
-     * Check if a field has been configured as sortable.
-     */
     public function isSortAllowed(string $name): bool
     {
         return isset($this->sortDefinitions[$name]);
     }
 
-    /**
-     * Get the filter definition for an API field name.
-     */
     public function getFilterDefinition(string $name): ?FilterDefinition
     {
         return $this->filterDefinitions[$name] ?? null;
     }
 
-    /**
-     * Get the sort definition for an API field name.
-     */
     public function getSortDefinition(string $name): ?SortDefinition
     {
         return $this->sortDefinitions[$name] ?? null;
     }
 
-    /**
-     * Get all registered filter definitions.
-     *
-     * @return array<string, FilterDefinition>
-     */
+    /** @return array<string, FilterDefinition> */
     public function getFilterDefinitions(): array
     {
         return $this->filterDefinitions;
     }
 
-    /**
-     * Get all registered sort definitions.
-     *
-     * @return array<string, SortDefinition>
-     */
+    /** @return array<string, SortDefinition> */
     public function getSortDefinitions(): array
     {
         return $this->sortDefinitions;

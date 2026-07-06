@@ -51,6 +51,13 @@ function DesktopSidebar() {
         >
           Stashes
         </button>
+        <button
+          className={`${styles.navItem} ${isActive('/flashcards') ? styles.navItemActive : ''}`}
+          onClick={() => navigate('/flashcards')}
+          aria-current={isActive('/flashcards') ? 'page' : undefined}
+        >
+          Flashcards
+        </button>
       </nav>
       {user && (
         <div className={styles.userSection}>
@@ -78,6 +85,7 @@ const NAV_ITEMS = [
   { path: '/memos', label: 'Memos' },
   { path: '/notebooks', label: 'Notebooks' },
   { path: '/stashes', label: 'Stashes' },
+  { path: '/flashcards', label: 'Flashcards' },
   { path: '/settings', label: 'Settings' },
 ];
 
@@ -94,6 +102,11 @@ function MobileActionBar() {
 
   const isInputOpen = !!config?.input;
   const isExpanded = isMenuOpen || isInputOpen;
+  // Pill width = visible elements (back/menu slot + config.buttons) × 52px,
+  // plus the 2px border. Only applied while collapsed — expanded width comes
+  // from .actionBarExpanded instead.
+  const elementCount = 1 + (config?.buttons.length ?? 0);
+  const collapsedWidth = `calc(${elementCount} * 52px + 2px)`;
 
   // Keep ActionBar above iOS keyboard
   useEffect(() => {
@@ -141,6 +154,7 @@ function MobileActionBar() {
       <div
         ref={actionBarRef}
         className={`${styles.actionBar} ${isExpanded ? styles.actionBarExpanded : ''}`}
+        style={isExpanded ? undefined : { width: collapsedWidth }}
       >
         {/* Left button: back (editor mode) or menu (default) */}
         {!isExpanded &&
@@ -199,9 +213,10 @@ function MobileActionBar() {
               className={`${styles.actionBarBtn} ${btn.primary ? styles.actionBarBtnPrimary : ''}`}
               onClick={btn.onPress}
               disabled={btn.disabled}
-              aria-label={btn.label}
+              aria-label={btn.badge ? `${btn.label} (${btn.badge})` : btn.label}
             >
               <btn.icon size={20} strokeWidth={1.75} />
+              {btn.badge && <span className={styles.actionBarBadge}>{btn.badge}</span>}
             </button>
           ))}
 

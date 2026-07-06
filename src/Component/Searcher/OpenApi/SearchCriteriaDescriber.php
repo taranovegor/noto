@@ -62,7 +62,10 @@ final class SearchCriteriaDescriber implements RouteDescriberInterface
     private function addPaginationParameters(OA\Operation $operation, SearchConfigurator $configurator): void
     {
         $limit = Util::getOperationParameter($operation, 'limit', 'query');
-        $limit->description = sprintf('Number of records to return (max: %d)', $configurator->getMaxLimit() ?: 999);
+        $limit->description = sprintf(
+            'Number of records to return; 0 = count only (no records, total in pagination). Max: %d',
+            $configurator->getMaxLimit() ?: 999,
+        );
         $limit->required = false;
         /** @var OA\Schema $schema */
         $schema = Util::getChild($limit, OA\Schema::class);

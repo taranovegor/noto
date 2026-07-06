@@ -1,6 +1,9 @@
 parameters:
     app.name: 'noto'
 
+    app.flashcard.daily_limit: 50
+    app.flashcard.day_cutoff_hour: 4
+
     ai.additional_models:
         voyage-4-large:
             class: Symfony\AI\Platform\Bridge\Voyage\Voyage
@@ -149,3 +152,5 @@ services:
         arguments:
             $headerName: '%env(OAUTH_ACCESS_TOKEN_HEADER)%'
             $cookieName: '%env(OAUTH_ACCESS_TOKEN_COOKIE)%'
+
+    Scottlaurent\FSRS\Manager: ~

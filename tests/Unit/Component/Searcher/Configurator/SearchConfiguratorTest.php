@@ -102,6 +102,28 @@ class SearchConfiguratorTest extends TestCase
         $this->assertFalse($this->configurator->isPaginable());
     }
 
+    public function testLimitableEnablesLimitAndSetsLimits(): void
+    {
+        $this->configurator->limitable(50, 25);
+
+        $this->assertTrue($this->configurator->isLimitable());
+        $this->assertFalse($this->configurator->isPaginable());
+        $this->assertEquals(50, $this->configurator->getMaxLimit());
+        $this->assertEquals(25, $this->configurator->getDefaultLimit());
+    }
+
+    public function testLimitableReturnsThis(): void
+    {
+        $result = $this->configurator->limitable(100, 20);
+
+        $this->assertSame($this->configurator, $result);
+    }
+
+    public function testLimitableIsDisabledByDefault(): void
+    {
+        $this->assertFalse($this->configurator->isLimitable());
+    }
+
     public function testPaginateDefaultsToHundredAndTwenty(): void
     {
         $this->configurator->paginable();

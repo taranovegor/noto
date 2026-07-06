@@ -1,0 +1,130 @@
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.observerSentinel {
+  height: 1px;
+}
+
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-bg);
+  overflow: hidden;
+  transition:
+    border-color 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.face {
+  padding: var(--space-lg);
+}
+
+.face:first-child {
+  border-right: 1px solid var(--color-border);
+}
+
+.faceLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-uppercase);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-sm);
+}
+
+.faceText {
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  line-height: var(--leading-relaxed);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.editArea {
+  width: 100%;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  line-height: var(--leading-relaxed);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  resize: vertical;
+  background-color: var(--color-bg);
+}
+
+.editArea:focus {
+  outline: none;
+  border-color: var(--color-text);
+  box-shadow: 0 0 0 3px rgba(47, 52, 55, 0.1);
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.footerStatus {
+  font-size: var(--text-xs);
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.editingTag {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-uppercase);
+  text-transform: uppercase;
+  font-size: var(--text-xs);
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.iconAction {
+  gap: 4px;
+}
+
+.smallBtn {
+  padding: var(--space-sm) var(--space-md);
+  gap: 4px;
+}
+
+/* Element selector bumps specificity above .btn-surface:hover from base.css,
+   which would otherwise win the cascade and wash these out on hover. */
+button.smallBtn:hover {
+  border-color: var(--color-text-secondary);
+  background-color: var(--color-hover);
+}
+
+@media (max-width: 640px) {
+  .faces {
+    grid-template-columns: 1fr;
+  }
+
+  .face:first-child {
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .footerActions {
+    gap: var(--space-sm);
+  }
+}

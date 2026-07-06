@@ -144,6 +144,26 @@ class SearchDtoValueResolverTest extends TestCase
         $this->assertEquals(0, $pagination->offset);
     }
 
+    public function testResolveWithZeroLimitIsCountOnly(): void
+    {
+        $request = Request::create('/?limit=0');
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+
+        $result = iterator_to_array($this->resolver->resolve($request, $metadata));
+
+        $this->assertEquals(0, $result[0]->getPagination()->limit);
+    }
+
+    public function testResolveWithInvalidLimitFallsBackToDefault(): void
+    {
+        $request = Request::create('/?limit=abc');
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+
+        $result = iterator_to_array($this->resolver->resolve($request, $metadata));
+
+        $this->assertEquals(20, $result[0]->getPagination()->limit);
+    }
+
     public function testResolveIgnoresNonSearchDtoTypes(): void
     {
         $metadata = new ArgumentMetadata('other', 'string', false, false, null);
@@ -167,6 +187,20 @@ class SearchDtoValueResolverTest extends TestCase
         $this->assertCount(2, $filters);
         $this->assertEquals('status', $filters[0]->name);
         $this->assertEquals('status', $filters[1]->name);
+    }
+
+    public function testResolveKeepsZeroFilterValue(): void
+    {
+        $request = Request::create('/?filter[status]=0');
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+
+        $result = iterator_to_array($this->resolver->resolve($request, $metadata));
+
+        $filters = $result[0]->getFilters();
+
+        $this->assertCount(1, $filters);
+        $this->assertEquals('status', $filters[0]->name);
+        $this->assertEquals('0', $filters[0]->value);
     }
 
     public function testResolveWithValidProjectIdFilter(): void

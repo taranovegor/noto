@@ -186,6 +186,25 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->assertEquals(0, $pagination->getOffset());
     }
 
+    public function testCountOnlyReturnsEmptyDataWithTotal(): void
+    {
+        for ($i = 1; $i <= 5; ++$i) {
+            $task = new Task("Task $i");
+            $task->status = TaskStatus::Backlog;
+            $this->em->persist($task);
+        }
+        $this->em->flush();
+
+        $dto = $this->searchQuery([], [], new PaginationDetails(0));
+        $result = $this->searcher->search($dto);
+
+        $this->assertCount(0, $result->getData());
+        $pagination = $result->getPagination();
+        $this->assertNotNull($pagination);
+        $this->assertSame(5, $pagination->getTotal());
+        $this->assertSame(0, $pagination->getLimit());
+    }
+
     public function testSearchWithPaginationOffset(): void
     {
         // Create 30 tasks

@@ -6,6 +6,10 @@ use App\Component\Ai\StructuredOutput\Attribute\Schema;
 use App\Component\Ai\StructuredOutput\Exception\UnsupportedSchemaTypeException;
 use App\Component\Ai\StructuredOutput\StructuredOutputGenerator;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
 
 class StructuredOutputGeneratorTest extends TestCase
 {
@@ -13,7 +17,13 @@ class StructuredOutputGeneratorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->generator = new StructuredOutputGenerator();
+        $this->generator = new StructuredOutputGenerator(
+            new ArrayAdapter(),
+            new PropertyInfoExtractor(typeExtractors: [
+                new PhpDocExtractor(),
+                new ReflectionExtractor(),
+            ]),
+        );
     }
 
     public function testGenerateWithStringProperties(): void
@@ -161,10 +171,20 @@ class StructuredOutputGeneratorTest extends TestCase
         $this->generator->generate(NonBackedEnumDto::class);
     }
 
-    public function testArrayThrows(): void
+    public function testTypedArrayProperty(): void
+    {
+        $schema = $this->generator->generate(TypedArrayDto::class);
+
+        $items = $schema['schema']['properties']['items'];
+        $this->assertSame('array', $items['type']);
+        $this->assertSame('object', $items['items']['type']);
+        $this->assertSame(['type' => 'string'], $items['items']['properties']['name']);
+    }
+
+    public function testArrayWithoutPhpDocThrows(): void
     {
         $this->expectException(UnsupportedSchemaTypeException::class);
-        $this->expectExceptionMessage('unsupported type');
+        $this->expectExceptionMessage('without a usable PHPDoc element type');
 
         $this->generator->generate(BareArrayDto::class);
     }
@@ -337,6 +357,17 @@ final readonly class NonBackedEnumDto
 
 final readonly class BareArrayDto
 {
+    public function __construct(
+        public array $items,
+    ) {
+    }
+}
+
+final readonly class TypedArrayDto
+{
+    /**
+     * @param list<InnermostDto> $items
+     */
     public function __construct(
         public array $items,
     ) {

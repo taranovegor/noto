@@ -74,6 +74,14 @@ services:
                     "allow_publish_for_client": false,
                     "history_size": 100,
                     "history_ttl": "1h"
+                  },
+                  {
+                    "name": "noto-flashcard_generations",
+                    "allow_user_limited_channels": true,
+                    "allow_subscribe_for_client": true,
+                    "allow_publish_for_client": false,
+                    "history_size": 100,
+                    "history_ttl": "1h"
                   }
                 ]
         restart: unless-stopped

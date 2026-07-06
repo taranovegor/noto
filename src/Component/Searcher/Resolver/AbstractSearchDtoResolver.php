@@ -216,7 +216,7 @@ abstract class AbstractSearchDtoResolver
                 continue;
             }
 
-            if (!is_string($filterValue) || empty($filterValue)) {
+            if (!is_string($filterValue) || '' === $filterValue) {
                 continue;
             }
 
@@ -225,7 +225,7 @@ abstract class AbstractSearchDtoResolver
 
             foreach ($conditions as $condition) {
                 $condition = trim($condition);
-                if (empty($condition)) {
+                if ('' === $condition) {
                     continue;
                 }
 
@@ -344,22 +344,25 @@ abstract class AbstractSearchDtoResolver
     /**
      * Parse pagination parameters from the request.
      *
-     * Always produces a bounded, positive limit: clients cannot request an unlimited
-     * result set (null limit is a server-only capability via PaginationDetails::unlimited()).
-     * A missing, zero or invalid limit falls back to the default; the hard cap (maxLimit)
-     * is enforced later by the searcher.
+     * A missing or invalid limit falls back to the default; an explicit 0 means
+     * count only (no rows, but the total); null (unlimited) is server-only via
+     * PaginationDetails::unlimited(). The hard cap (maxLimit) is enforced later
+     * by the searcher.
      *
      * @param array<string, mixed> $parameters
      */
     private function parsePagination(array $parameters): PaginationDetails
     {
-        $limit = $this->parseDigits($parameters['limit'] ?? null);
         $offset = $this->parseDigits($parameters['offset'] ?? null);
+        $rawLimit = $parameters['limit'] ?? null;
 
-        return new PaginationDetails(
-            $limit > 0 ? $limit : self::DEFAULT_LIMIT,
-            $offset,
-        );
+        if (null === $rawLimit) {
+            return new PaginationDetails(self::DEFAULT_LIMIT, $offset);
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', (string) $rawLimit);
+
+        return new PaginationDetails('' === $digits ? self::DEFAULT_LIMIT : (int) $digits, $offset);
     }
 
     /**

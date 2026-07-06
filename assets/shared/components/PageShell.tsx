@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { BackButton } from './BackButton';
+import { useBackNavigation } from '../hooks';
 import styles from './PageShell.module.css';
 
 interface PageShellProps {
@@ -7,6 +9,7 @@ interface PageShellProps {
   actions?: ReactNode;
   className?: string;
   padBottom?: boolean;
+  backTo?: string;
 }
 
 export function PageShell({
@@ -15,13 +18,16 @@ export function PageShell({
   actions,
   className,
   padBottom = true,
+  backTo,
 }: PageShellProps) {
   const shellClass = [styles.shell, className, !padBottom ? styles.noPadBottom : null]
     .filter(Boolean)
     .join(' ');
+  const goBack = useBackNavigation(backTo ?? '');
 
   return (
     <div className={shellClass}>
+      {backTo && <BackButton onClick={goBack} />}
       <div className={styles.header}>
         <h1 className={styles.title}>{title}</h1>
         {actions && <div className={styles.actions}>{actions}</div>}

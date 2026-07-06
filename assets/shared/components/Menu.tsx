@@ -12,12 +12,14 @@ interface MenuProps {
   items: MenuItemConfig[];
   triggerIcon?: LucideIcon;
   triggerLabel?: string;
+  onOpen?: () => void;
 }
 
 export function Menu({
   items,
   triggerIcon: TriggerIcon = MoreVertical,
   triggerLabel = 'More options',
+  onOpen,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -43,6 +45,7 @@ export function Menu({
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (!open) onOpen?.();
           setOpen((v) => !v);
         }}
         aria-label={triggerLabel}

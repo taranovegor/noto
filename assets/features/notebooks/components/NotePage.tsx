@@ -9,7 +9,11 @@ import {
   useDetachNoteAttachmentMutation,
 } from '../store/api';
 import { useAttachmentUpload } from '../../attachments';
-import { MarkdownEditor, FormShell, AttachmentsList } from '../../../shared/components';
+import {
+  useGenerateFlashcardsMutation,
+  useLazyGetFlashcardsQuery,
+} from '../../flashcards/store/api';
+import { MarkdownEditor, FormShell, AttachmentsList, Menu } from '../../../shared/components';
 import { useDraftSave, useDraftRestore, useFormDirty } from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
 import { NOTE_DRAFT_KEY } from '../constants';
@@ -68,6 +72,14 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
   const [updateNote, { isLoading: isUpdating }] = useUpdateNoteMutation();
   const [attachNoteAttachments] = useAttachNoteAttachmentsMutation();
   const [detachNoteAttachment] = useDetachNoteAttachmentMutation();
+  const [generateFlashcards, { isLoading: isGeneratingFlashcards }] =
+    useGenerateFlashcardsMutation();
+  const [fetchPendingFlashcards, { data: pendingFlashcardsPage, isFetching: isCheckingPending }] =
+    useLazyGetFlashcardsQuery();
+  const [
+    fetchApprovedFlashcards,
+    { data: approvedFlashcardsPage, isFetching: isCheckingApproved },
+  ] = useLazyGetFlashcardsQuery();
 
   const [form, setForm] = useState<FormState>({ title: '', content: '' });
   const [error, setError] = useState<string | null>(null);
@@ -143,6 +155,58 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
     }
   };
 
+  const handleGenerateFlashcards = async () => {
+    if (isNew || !noteId || isGeneratingFlashcards) return;
+
+    setError(null);
+    try {
+      await generateFlashcards({ sourceId: noteId, instructions: undefined }).unwrap();
+    } catch (err: unknown) {
+      setError(parseError(err).message || 'Failed to generate flashcards');
+    }
+  };
+
+  // Counts are checked lazily, only when the menu opens: count-only queries
+  // (limit=0 → empty data + total), so no card rows are fetched. Pending and
+  // approved are counted separately so the menu can route to review vs. study.
+  const pendingFlashcards = pendingFlashcardsPage?.pagination.total ?? 0;
+  const approvedFlashcards = approvedFlashcardsPage?.pagination.total ?? 0;
+  const hasFlashcards = pendingFlashcards + approvedFlashcards > 0;
+  const isCheckingFlashcards = isCheckingPending || isCheckingApproved;
+
+  const checkFlashcards = () => {
+    if (isNew || !noteId) return;
+    void fetchPendingFlashcards({ source: noteId, approved: false, limit: 0 });
+    void fetchApprovedFlashcards({ source: noteId, approved: true, limit: 0 });
+  };
+
+  const flashcardsLabel = isCheckingFlashcards
+    ? 'Flashcards…'
+    : hasFlashcards
+      ? 'Show flashcards'
+      : isGeneratingFlashcards
+        ? 'Generating flashcards…'
+        : 'Generate flashcards';
+
+  const handleFlashcardsAction = () => {
+    if (isCheckingFlashcards || !noteId) return;
+
+    // Pending cards open the approval queue; approved-only notes go straight to study.
+    if (pendingFlashcards > 0) {
+      navigate(`/notebooks/${notebookId}/notes/${noteId}/flashcards`);
+
+      return;
+    }
+
+    if (approvedFlashcards > 0) {
+      navigate(`/flashcards/study?source=${noteId}&title=${encodeURIComponent(form.title.trim())}`);
+
+      return;
+    }
+
+    void handleGenerateFlashcards();
+  };
+
   useActionBar({
     backButton: {
       icon: ArrowLeft,
@@ -192,14 +256,22 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
         </button>
       }
     >
-      <input
-        className={styles.titleInput}
-        type="text"
-        value={form.title}
-        onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-        placeholder="Untitled note"
-        autoFocus={isNew}
-      />
+      <div className={styles.titleRow}>
+        <input
+          className={styles.titleInput}
+          type="text"
+          value={form.title}
+          onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+          placeholder="Untitled note"
+          autoFocus={isNew}
+        />
+        {!isNew && (
+          <Menu
+            onOpen={checkFlashcards}
+            items={[{ label: flashcardsLabel, onClick: handleFlashcardsAction }]}
+          />
+        )}
+      </div>
 
       <div className={styles.editor}>
         <MarkdownEditor

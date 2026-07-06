@@ -5,12 +5,23 @@ namespace App\Tests\Unit\Component\Ai\Extractor;
 use App\Component\Ai\Extractor\ExtractionResult;
 use App\Component\Ai\StructuredOutput\StructuredOutputGenerator;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
 
 class ExtractionResultTest extends TestCase
 {
+    private function generator(): StructuredOutputGenerator
+    {
+        return new StructuredOutputGenerator(
+            new ArrayAdapter(),
+            new PropertyInfoExtractor(typeExtractors: [new ReflectionExtractor()]),
+        );
+    }
+
     public function testExtractionResultCanBeGeneratedAsSchema(): void
     {
-        $generator = new StructuredOutputGenerator();
+        $generator = $this->generator();
         $schema = $generator->generate(ExtractionResult::class);
 
         $this->assertSame('json_schema', $schema['type']);
@@ -24,7 +35,7 @@ class ExtractionResultTest extends TestCase
 
     public function testExtractionResultHasSchemaDescription(): void
     {
-        $generator = new StructuredOutputGenerator();
+        $generator = $this->generator();
         $schema = $generator->generate(ExtractionResult::class);
 
         $this->assertArrayHasKey('description', $schema['schema']['properties']['result']);

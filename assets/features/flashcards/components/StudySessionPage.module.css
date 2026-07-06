@@ -1,0 +1,247 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--action-bar-clearance));
+  padding-top: var(--space-lg);
+}
+
+@media (min-width: 769px) {
+  .screen {
+    padding-top: var(--space-xl);
+  }
+}
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding-bottom: var(--space-lg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.context {
+  flex: 1;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-uppercase);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.contextName {
+  color: var(--color-text);
+}
+
+.progress {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  transition: all 150ms var(--ease-out);
+}
+
+.close:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text);
+}
+
+.stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3xl) 0;
+}
+
+.centered,
+.summary {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.doneTitle {
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+.muted {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tally {
+  display: flex;
+  gap: var(--space-3xl);
+  margin: var(--space-lg) 0;
+}
+
+.tallyItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.tallyCount {
+  font-family: var(--font-serif);
+  font-size: var(--text-2xl);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tallyLabel {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-uppercase);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.summaryActions {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+/* ── Card ─────────────────────────────────────────── */
+
+.cardWrap {
+  width: 100%;
+  max-width: 40rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background-color: var(--color-bg);
+  padding: var(--space-2xl);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.faceLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-uppercase);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-md);
+}
+
+.stateTag {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  padding: 1px 8px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.front {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.back {
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.divider {
+  height: 1px;
+  background-color: var(--color-border);
+  margin: var(--space-xl) 0;
+}
+
+.showBtn {
+  align-self: center;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-2xl);
+}
+
+/* ── Grade buttons ────────────────────────────────── */
+
+.grades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-sm);
+}
+
+.grade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-md) var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-bg);
+  transition: all 120ms var(--ease-out);
+}
+
+.grade:hover:not(:disabled) {
+  border-color: var(--color-text);
+  background-color: var(--color-hover);
+}
+
+.grade:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.grade:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gradeLabel {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.gradeHint {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: var(--space-xl);
+  }
+
+  .tally {
+    gap: var(--space-xl);
+  }
+
+  .grades {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

@@ -4,13 +4,34 @@ namespace App\Component\Ai\StructuredOutput;
 
 use App\Component\Ai\StructuredOutput\Attribute\Schema;
 use App\Component\Ai\StructuredOutput\Exception\UnsupportedSchemaTypeException;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\PropertyInfo\PropertyTypeExtractorInterface;
+use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\BuiltinType;
+use Symfony\Component\TypeInfo\Type\CollectionType;
+use Symfony\Component\TypeInfo\Type\NullableType;
+use Symfony\Component\TypeInfo\Type\ObjectType;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 
-final class StructuredOutputGenerator
+final readonly class StructuredOutputGenerator
 {
     /**
-     * @var array<class-string, array{type: string, properties: array<string, mixed>, required: list<string>, additionalProperties: bool}>
+     * Object schemas are memoized in the `cache.system` pool: a schema is a pure
+     * function of the class's code, so it only changes on deploy (when that pool
+     * is cleared). The type extractor resolves the element type of `array`
+     * properties from their PHPDoc (e.g. `param list<object> $bar`), since PHP's
+     * native `array` type carries no element information; it is the shared
+     * `property_info` extractor — the same one the serializer uses to deserialize
+     * the AI response — so a single PHPDoc declaration drives both schema
+     * generation and deserialization.
      */
-    private array $objectCache = [];
+    public function __construct(
+        #[Autowire(service: 'cache.system')]
+        private CacheInterface $cache,
+        private PropertyTypeExtractorInterface $typeExtractor,
+    ) {
+    }
 
     /**
      * Builds the Responses API `text.format` structured-output descriptor. Unlike
@@ -42,17 +63,32 @@ final class StructuredOutputGenerator
      * @return array{type: string, properties: array<string, mixed>, required: list<string>, additionalProperties: bool}
      *
      * @throws \ReflectionException
+     * @throws \Psr\Cache\InvalidArgumentException
      */
     private function buildObjectSchema(string $className, array $visited): array
     {
-        if (isset($this->objectCache[$className])) {
-            return $this->objectCache[$className];
-        }
-
+        // Cycle detection must run before the cache lookup: a cyclic schema must
+        // throw rather than resolve, and is therefore never cached.
         if (in_array($className, $visited, true)) {
             throw new UnsupportedSchemaTypeException(sprintf('Circular reference detected for class "%s".', $className));
         }
 
+        return $this->cache->get(
+            'structured_output.'.rawurlencode($className),
+            fn (ItemInterface $item): array => $this->computeObjectSchema($className, $visited),
+        );
+    }
+
+    /**
+     * @param class-string       $className
+     * @param list<class-string> $visited
+     *
+     * @return array{type: string, properties: array<string, mixed>, required: list<string>, additionalProperties: bool}
+     *
+     * @throws \ReflectionException
+     */
+    private function computeObjectSchema(string $className, array $visited): array
+    {
         $visited[] = $className;
 
         $reflection = new \ReflectionClass($className);
@@ -71,16 +107,12 @@ final class StructuredOutputGenerator
             $required[] = $name;
         }
 
-        $result = [
+        return [
             'type' => 'object',
             'properties' => $properties,
             'required' => $required,
             'additionalProperties' => false,
         ];
-
-        $this->objectCache[$className] = $result;
-
-        return $result;
     }
 
     /**
@@ -130,6 +162,25 @@ final class StructuredOutputGenerator
             visited: $visited,
         );
 
+        if ('array' === $typeName) {
+            return $this->applyNullable(
+                ['type' => 'array', 'items' => $this->buildArrayItemSchema($parameter, $ctx, $visited)],
+                $ctx,
+            );
+        }
+
+        return $this->buildSchemaForTypeName($typeName, $ctx, $visited);
+    }
+
+    /**
+     * @param list<class-string> $visited
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \ReflectionException
+     */
+    private function buildSchemaForTypeName(string $typeName, PropertyContext $ctx, array $visited): array
+    {
         if (enum_exists($typeName)) {
             return $this->buildEnumSchema($typeName, $ctx);
         }
@@ -142,7 +193,76 @@ final class StructuredOutputGenerator
             return $this->applyNullable($this->buildObjectSchema($typeName, $visited), $ctx);
         }
 
-        throw new UnsupportedSchemaTypeException(sprintf('Property "%s" in class "%s" has unsupported type "%s".', $ctx->name, $className, $typeName));
+        throw new UnsupportedSchemaTypeException(sprintf('Property "%s" in class "%s" has unsupported type "%s".', $ctx->name, $ctx->className, $typeName));
+    }
+
+    /**
+     * Resolves the schema for the elements of an `array` property. The element
+     * type is read from PHPDoc (e.g. `@param list<Foo> $bar`), since the native
+     * `array` type alone is not expressible as a JSON schema.
+     *
+     * @param list<class-string> $visited
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \ReflectionException
+     */
+    private function buildArrayItemSchema(\ReflectionParameter $parameter, PropertyContext $ctx, array $visited): array
+    {
+        $type = $this->typeExtractor->getType($ctx->className, $parameter->getName());
+
+        if (null === $type) {
+            throw new UnsupportedSchemaTypeException(sprintf('Property "%s" in class "%s" is "array" without a PHPDoc element type. Declare it as a typed list, e.g. "@param list<Foo> $%s".', $ctx->name, $ctx->className, $parameter->getName()));
+        }
+
+        $collection = null;
+        foreach ($type->traverse() as $candidate) {
+            if ($candidate instanceof CollectionType) {
+                $collection = $candidate;
+                break;
+            }
+        }
+
+        if (null === $collection) {
+            throw new UnsupportedSchemaTypeException(sprintf('Property "%s" in class "%s" must be a typed list (e.g. "list<Foo>"); could not resolve an element type from "%s".', $ctx->name, $ctx->className, (string) $type));
+        }
+
+        [$itemTypeName, $itemAllowsNull] = $this->describeType($collection->getCollectionValueType(), $ctx);
+
+        $itemCtx = new PropertyContext(
+            className: $ctx->className,
+            name: $ctx->name,
+            allowsNull: $itemAllowsNull,
+            attr: null,
+            visited: $visited,
+        );
+
+        return $this->buildSchemaForTypeName($itemTypeName, $itemCtx, $visited);
+    }
+
+    /**
+     * Reduces a TypeInfo type to a [typeName, allowsNull] pair the name-based
+     * dispatch understands. Only scalars, objects and backed enums (which are
+     * objects in TypeInfo) are supported as collection elements.
+     *
+     * @return array{string, bool}
+     */
+    private function describeType(Type $type, PropertyContext $ctx): array
+    {
+        $allowsNull = $type->isNullable();
+        $base = $type instanceof NullableType ? $type->getWrappedType() : $type;
+
+        if ($base instanceof ObjectType) {
+            return [$base->getClassName(), $allowsNull];
+        }
+
+        // The reflection extractor resolves an untyped `array` to `list<mixed>`,
+        // so an absent PHPDoc element type surfaces here as `mixed`.
+        if ($base instanceof BuiltinType && 'mixed' !== $base->getTypeIdentifier()->value) {
+            return [$base->getTypeIdentifier()->value, $allowsNull];
+        }
+
+        throw new UnsupportedSchemaTypeException(sprintf('Property "%s" in class "%s" is an array without a usable PHPDoc element type. Declare it as a typed list, e.g. "@param list<Foo> $%s".', $ctx->name, $ctx->className, $ctx->name));
     }
 
     /**

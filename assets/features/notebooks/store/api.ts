@@ -48,6 +48,12 @@ const notebooksApi = api.injectEndpoints({
       providesTags: (_, __, id) => [{ type: 'Notebooks', id }],
     }),
 
+    getNotebooksWithFlashcards: builder.query<NotebookResponseDto[], void>({
+      query: () => '/notebooks?filter[hasApprovedFlashcards]=true&limit=100&sort=-updatedAt',
+      transformResponse: (res: ListResponse<NotebookResponseDto>) => res.data,
+      providesTags: ['Notebooks', 'Flashcards'],
+    }),
+
     createNotebook: builder.mutation<NotebookResponseDto, CreateNotebookDto>({
       query: (body) => ({ url: '/notebooks', method: 'POST', body }),
       invalidatesTags: ['Notebooks'],
@@ -226,6 +232,7 @@ const notebooksApi = api.injectEndpoints({
 export const {
   useGetNotebooksInfiniteQuery: useNotebooks,
   useGetNotebookQuery,
+  useGetNotebooksWithFlashcardsQuery,
   useCreateNotebookMutation,
   useUpdateNotebookMutation,
   useGetNotesInfiniteQuery: useNotes,

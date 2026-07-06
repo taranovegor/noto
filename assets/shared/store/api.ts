@@ -24,6 +24,8 @@ export const api = createApi({
     'Pushes',
     'Notebooks',
     'Notes',
+    'Flashcards',
+    'FlashcardGenerations',
   ],
   endpoints: () => ({}),
 });

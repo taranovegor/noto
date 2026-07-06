@@ -5,7 +5,7 @@ namespace App\Component\Searcher\Model;
 final readonly class PaginationDetails
 {
     /**
-     * @param int|null $limit Page size, or null for no limit (unlimited)
+     * @param int|null $limit Page size: null = unlimited, 0 = count only (no rows)
      */
     public function __construct(
         public ?int $limit,

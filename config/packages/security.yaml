@@ -29,7 +29,24 @@ security:
 
 # when@test can't just add "keyset" on top: config merges, so base "discovery" would stay and win.
 # Each env sets its own instead.
-when@dev: &oidc_discovery
+#
+# when@dev also wires in DevAuthenticator: a local-only OAuth bypass, inert unless
+# DEV_AUTH_EMAIL is set in .env.local, so it never affects prod or test.
+when@dev:
+    security:
+        firewalls:
+            app:
+                custom_authenticators:
+                    - App\Security\DevAuthenticator
+                access_token:
+                    token_handler:
+                        oidc:
+                            discovery:
+                                base_uri: '%env(OAUTH_ISSUER)%'
+                                cache:
+                                    id: cache.app
+
+when@prod:
     security:
         firewalls:
             app:
@@ -40,8 +57,6 @@ when@dev: &oidc_discovery
                                 base_uri: '%env(OAUTH_ISSUER)%'
                                 cache:
                                     id: cache.app
-
-when@prod: *oidc_discovery
 
 when@test:
     security:

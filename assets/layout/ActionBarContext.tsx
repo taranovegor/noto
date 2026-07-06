@@ -15,6 +15,7 @@ export type ActionBarButton = {
   label: string;
   primary?: boolean;
   disabled?: boolean;
+  badge?: string | null;
   onPress: () => void;
 };
 

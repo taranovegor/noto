@@ -55,6 +55,15 @@ const ExtractNotePage = React.lazy(() =>
 const RefsPage = React.lazy(() =>
   import('./features/refs/RefsPage').then((m) => ({ default: m.RefsPage })),
 );
+const FlashcardsListShell = React.lazy(() =>
+  import('./features/flashcards').then((m) => ({ default: m.FlashcardsListShell })),
+);
+const StudySessionPage = React.lazy(() =>
+  import('./features/flashcards').then((m) => ({ default: m.StudySessionPage })),
+);
+const ReviewCardsPage = React.lazy(() =>
+  import('./features/flashcards').then((m) => ({ default: m.ReviewCardsPage })),
+);
 
 // Auth initializer component - runs on app mount
 function AuthInitializer() {
@@ -174,6 +183,38 @@ const router = createBrowserRouter([
         element: (
           <Suspense fallback={<NotePageSkeleton />}>
             <NotePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'notebooks/:notebookId/notes/:id/flashcards',
+        element: (
+          <Suspense fallback={null}>
+            <ReviewCardsPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'flashcards',
+        element: (
+          <Suspense fallback={null}>
+            <FlashcardsListShell />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'flashcards/review',
+        element: (
+          <Suspense fallback={null}>
+            <ReviewCardsPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'flashcards/study',
+        element: (
+          <Suspense fallback={null}>
+            <StudySessionPage />
           </Suspense>
         ),
       },

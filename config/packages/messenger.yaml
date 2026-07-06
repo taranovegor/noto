@@ -15,6 +15,7 @@ framework:
             App\Message\Extraction\ProcessExtraction: async
             App\Message\Extraction\ProcessAudioChunk: async
             App\Message\Extraction\MergeExtractionResults: async
+            App\Message\Flashcard\GenerateFlashcards: async
             Symfony\Component\Notifier\Message\MessageInterface: async
 
 when@test:

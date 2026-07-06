@@ -52,14 +52,16 @@ src/
 ├── Dto/
 │   ├── Task/           # CreateTaskDto, UpdateTaskDto, TaskResponseDto
 │   └── Project/        # CreateProjectDto, ProjectResponseDto
-├── Entity/             # Ref, Link, Task, Project (flat, no subdirectories)
-├── Enum/               # TaskStatus, TaskPriority, RefType, ProjectStatus
+├── Entity/             # Ref, Link, Task, Project, Note, Notebook, Memo, Stash,
+│                       #   Attachment, Extraction, Flashcard, ... (flat)
+├── Enum/               # TaskStatus, TaskPriority, RefType, LinkKind, ...
 ├── EventListener/      # Doctrine lifecycle hooks (timestamps, etc.)
 ├── Repository/         # One repository per entity (flat)
 └── Service/
     ├── Task/           # TaskManager, TaskCodeGenerator
     ├── Project/        # ProjectManager
-    └── Relation/       # RelationManager, EntityResolver
+    ├── Ref/            # RefDereferencer (Ref → concrete entity)
+    └── Link/           # Linker, LinkResolver
 ```
 
 **Component/** — Directory for self-contained, reusable components that serve multiple domains. Each component is domain-agnostic and can be used across services. Example: `Searcher` handles filtering, sorting, and pagination for any entity.
@@ -86,20 +88,28 @@ src/
 
 - **`Task`** — work item with `status` (`TaskStatus`), `priority` (`TaskPriority`), deadline, note. Belongs to `Project`. Has human-readable code like `PRJ-42`.
 - **`Project`** — container for tasks. Has unique 3-char `prefix` and `taskCounter` for code generation.
-- **`Ref`** — registry entry for polymorphic relationships. Stores `id` + `RefType`.
-- **`Link`** — connection between two `Ref` entries (source → target). Relation type auto-generated from entity class names.
+- **`Ref`** — registry entry for polymorphic relationships. Stores `id` + `RefType`;
+  shares its UUID with the owning entity (`Ref.id === Entity.id`).
+- **`Link`** — directed edge between two `Ref` entries (source → target) with `kind`
+  (`LinkKind`: Ownership / Derivation / Reference); unique on (source, target, kind).
 
 All entities use UUID v7 as primary keys.
 
 ### Polymorphic Relations (Ref + Link)
 
-Every entity that participates in cross-entity linking implements `Linkable` interface and has a `OneToOne` to `Ref`. Links reference `Ref` entries with real foreign keys, ensuring referential integrity. `EntityResolver` service resolves `Ref` back to concrete entity by type.
+Every entity that participates in cross-entity linking implements
+`ReferenceableInterface` (via `ReferenceableTrait`) and shares its PK with a `Ref`
+row. Links reference `Ref` entries with real foreign keys, ensuring referential
+integrity. `Service/Ref/RefDereferencer` resolves a `Ref` back to the concrete
+entity by type; `Service/Link/LinkResolver` resolves linked entities.
 
 ### Enums
 
-- `TaskStatus`: todo, in_progress, done
+- `TaskStatus`: backlog, in_progress, done
 - `TaskPriority`: low, medium, high
-- `RefType`: task, project
+- `RefType`: attachment, extraction, flashcard, memo, note, notebook, project,
+  stash, task, user
+- `LinkKind`: ownership, derivation, reference
 
 ### Testing
 
@@ -160,6 +170,64 @@ The project includes an MCP server exposing task and project management capabili
 - **Tools** — create, update, and search tasks/projects with filtering and pagination
 
 All resources and tools are fully documented with examples and parameter details. Configuration and detailed instructions are in `config/packages/mcp.yaml`.
+
+---
+
+## Architectural Rules
+
+Established design decisions. Full rationale lives in `docs/` (see `docs/README.md`
+for the index; `docs/entity-model-guide.md` is the canonical guide for extending
+the data model) — **consult the relevant design doc before designing or implementing
+a feature**. These rules override default instincts:
+
+### Data modeling
+
+- **Ref/Link graph holds knowledge only** (content and its relations: Note,
+  Flashcard, Clip, wiki-link). Operational data (logs, schedules, reminders, suggestions, jobs,
+  revisions) lives in plain tables with an FK to `refs`, never as graph nodes.
+  Membership test — all three must hold: (1) content references it, (2) it should be
+  embedded, (3) the AI pipeline produces it as content.
+- **Structural parenthood = real FK** (`Task.project`, `Note.notebook`).
+  `Link(Ownership)` only where an FK is impossible due to polymorphism (Attachment).
+  Never duplicate an FK with an Ownership link. `RefType::getParentType()` is derived
+  metadata, never a basis for creating data.
+- **JSONB is for immutable snapshots/logs** (review sections, suggestion payload,
+  extraction request snapshot). Mutable state gets real columns or a child table —
+  never a JSON blob (lost updates, no FKs, no cheap queries).
+- **Statuses are homonyms, not one concept.** Classify before coding:
+  machine work phase → `JobLifecycleTrait` (pending/processing/done/failed + timestamps
+  + error, guards in methods); user-facing label (TaskStatus) → plain enum, zero
+  transition logic; algorithm-owned state (FSRS) → lives inside its service;
+  milestone progress (opened/completed/read) → nullable timestamps, not an enum.
+  No universal state machine; no symfony/workflow.
+
+### AI layer
+
+- **Own AI component, no symfony/ai** (unstable; abstractions oversized for one
+  embedder/one store). Typed DTOs over metadata string-bags. `Component/Ai` stays
+  domain-agnostic: needing `RefDereferencer` or app entities means the code belongs
+  in `Service/` (e.g. `Service/Assistant`).
+- **Embedding asymmetry is a contract**: `embedDocuments()` vs `embedQuery()`
+  (Voyage `input_type`) — two methods, not a parameter.
+- **AI may CREATE new content only in a quarantined state** (extraction results,
+  pending flashcards awaiting approval, clip summaries — decoration on AI-owned
+  fields). **AI never MUTATES or LINKS existing content directly** — such changes
+  go through Suggestion staging (confirm/reject); enforcement by construction
+  (scoped tokens/tools), not by prompt. No `delete` operation is ever exposed
+  to agents — archive at most.
+- **AI enrichment is decoration, not a load-bearing wall**: an AI step failing must
+  not fail the parent job (summary/suggestions are skipped, job still completes).
+- **Postgres is the source of truth; Meilisearch is a rebuildable projection**
+  (rebuilt from the `embeddings` table without re-calling the embedding API).
+- Any retriever/chunker change must be validated with the eval harness
+  (see `docs/rag-design.md`), not by feel.
+
+### Product filters
+
+- **Zero-input rule**: features requiring manual upkeep or regular filling-in are
+  rejected (see `docs/ideas-parked.md`). Design automation + rare confirm/reject.
+- **Capture never fails and never asks questions**: persist immediately, enrich
+  asynchronously, surface parse errors as warnings — never block or lose input.
 
 ---
 

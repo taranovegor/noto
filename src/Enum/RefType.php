@@ -16,6 +16,7 @@ enum RefType: string
     case Note = 'note';
     case Notebook = 'notebook';
     case User = 'user';
+    case Flashcard = 'flashcard';
 
     public function getParentType(): ?RefType
     {

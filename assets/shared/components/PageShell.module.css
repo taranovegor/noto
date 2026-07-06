@@ -1,4 +1,5 @@
 .shell {
+  position: relative;
   padding-top: var(--space-lg);
   padding-bottom: calc(var(--action-bar-clearance) + env(safe-area-inset-bottom, 0px));
 }

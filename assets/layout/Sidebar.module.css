@@ -145,8 +145,7 @@
     0 1px 3px rgba(0, 0, 0, 0.04);
   overflow: hidden;
   pointer-events: auto;
-  /* todo: hardcoded for 3 buttons (3 × 52px + 2px border) — make dynamic */
-  width: 158px;
+  /* Width is computed inline per visible element count — see Sidebar.tsx. */
   transition: width 320ms var(--ease-out);
 }
 
@@ -155,6 +154,7 @@
 }
 
 .actionBarBtn {
+  position: relative;
   flex-shrink: 0;
   width: 52px;
   height: 52px;
@@ -170,6 +170,28 @@
   transition:
     color 150ms var(--ease-out),
     background-color 150ms var(--ease-out);
+}
+
+.actionBarBadge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  transform: translate(50%, -50%);
+  pointer-events: none;
 }
 
 @media (hover: hover) {

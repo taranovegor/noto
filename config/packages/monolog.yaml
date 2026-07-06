@@ -9,6 +9,7 @@ monolog:
         - link
         - ref
         - websocket
+        - flashcard
 
 when@dev:
     monolog:

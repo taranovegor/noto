@@ -20,6 +20,10 @@ button {
   font-family: var(--font-sans);
   cursor: pointer;
   border: none;
+  background: none;
+  color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 input,
@@ -183,7 +187,6 @@ button.card {
 .btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  animation: pulse 1.5s ease-in-out infinite;
 }
 
 .btn-icon {
@@ -648,16 +651,6 @@ button.card {
   width: 120px;
   flex-shrink: 0;
   height: 1em;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.7;
-  }
-  50% {
-    opacity: 0.9;
-  }
 }
 
 @keyframes shimmer {

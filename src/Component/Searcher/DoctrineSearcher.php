@@ -20,11 +20,6 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
 /**
- * Doctrine ORM implementation of the search interface.
- *
- * Parses SearchableInterface DTOs, loads their SearchDefinition from the container,
- * and builds/executes DQL queries based on SearchCriteria.
- *
  * @template T
  *
  * @implements SearcherInterface<T>
@@ -68,6 +63,17 @@ final readonly class DoctrineSearcher implements SearcherInterface
             return new SearchResult($qb->getQuery()->getResult(), null);
         }
 
+        if (!$configurator->isPaginable()) {
+            if (0 === $criteria->getLimit()) {
+                return new SearchResult([], null);
+            }
+
+            $qb->setMaxResults($criteria->getLimit());
+            $qb->setFirstResult($criteria->getOffset());
+
+            return new SearchResult($qb->getQuery()->getResult(), null);
+        }
+
         $countQb = clone $qb;
         $this->removeOrderByParameters($countQb);
         $total = (int) $countQb
@@ -75,6 +81,10 @@ final readonly class DoctrineSearcher implements SearcherInterface
             ->resetDQLPart('orderBy')
             ->getQuery()
             ->getSingleScalarResult();
+
+        if (0 === $criteria->getLimit()) {
+            return new SearchResult([], new Pagination(0, $criteria->getOffset(), $total));
+        }
 
         $qb->setMaxResults($criteria->getLimit());
         $qb->setFirstResult($criteria->getOffset());
@@ -85,10 +95,6 @@ final readonly class DoctrineSearcher implements SearcherInterface
         );
     }
 
-    /**
-     * Build SearchCriteria from DTO using SearchDefinition configuration.
-     * Only includes fields explicitly allowed by the definition.
-     */
     private function buildCriteria(SearchableInterface $searchable, SearchableDefinitionInterface $definition, SearchConfigurator $configurator): SearchCriteria
     {
         $filters = [];
@@ -118,7 +124,7 @@ final readonly class DoctrineSearcher implements SearcherInterface
             $sorting[$propertyName] = $sortInstruction->direction;
         }
 
-        if ($configurator->isPaginable()) {
+        if ($configurator->isPaginable() || $configurator->isLimitable()) {
             $paginationDetails = $searchable->getPagination();
             $limit = $paginationDetails->limit;
             $offset = $paginationDetails->offset;
@@ -137,9 +143,6 @@ final readonly class DoctrineSearcher implements SearcherInterface
         );
     }
 
-    /**
-     * Apply filter conditions to the query builder.
-     */
     private function applyFilters(QueryBuilder $qb, SearchCriteria $criteria, SearchConfigurator $configurator): void
     {
         $parameterIndex = 0;
@@ -186,9 +189,6 @@ final readonly class DoctrineSearcher implements SearcherInterface
         }
     }
 
-    /**
-     * Apply sorting to the query builder.
-     */
     private function applySorting(QueryBuilder $qb, SearchCriteria $criteria, SearchConfigurator $configurator): void
     {
         foreach ($criteria->getSorting() as $field => $direction) {
@@ -204,10 +204,7 @@ final readonly class DoctrineSearcher implements SearcherInterface
         }
     }
 
-    /**
-     * Remove parameters that are referenced in ORDER BY clause.
-     * Call before resetDQLPart('orderBy') to avoid "Too many parameters" error.
-     */
+    /** Drop parameters referenced by ORDER BY; call before resetDQLPart('orderBy'). */
     private function removeOrderByParameters(QueryBuilder $qb): void
     {
         $orderByParts = $qb->getDQLPart('orderBy');
@@ -224,9 +221,6 @@ final readonly class DoctrineSearcher implements SearcherInterface
         }
     }
 
-    /**
-     * Resolve a filter handler (either a closure or a service from the filter handler locator).
-     */
     private function resolveFilterHandler(string|callable $service): callable
     {
         if (is_callable($service) && !is_string($service)) {
@@ -236,9 +230,6 @@ final readonly class DoctrineSearcher implements SearcherInterface
         return $this->filterHandlers->get($service);
     }
 
-    /**
-     * Resolve a sort handler (either a closure or a service from the sort handler locator).
-     */
     private function resolveSortHandler(string|callable $service): callable
     {
         if (is_callable($service) && !is_string($service)) {
