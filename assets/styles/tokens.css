@@ -18,9 +18,9 @@
   --amber-400: #e8b558;
   --red-400: #e8837f;
 
-  --font-sans: sans-serif;
-  --font-serif: serif;
-  --font-mono: monospace;
+  --font-sans: 'Noto Sans', 'Helvetica Neue', 'SF Pro Display', sans-serif;
+  --font-serif: 'Noto Serif', 'Playfair Display', serif;
+  --font-mono: 'Noto Sans Mono', 'SF Mono', monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
