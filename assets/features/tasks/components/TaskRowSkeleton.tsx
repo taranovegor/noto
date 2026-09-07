@@ -12,7 +12,6 @@ export function TaskRowSkeleton({ count = 6 }: TaskRowSkeletonProps) {
           <span className={`skeleton ${styles.dot}`} />
           <span className={`skeleton ${styles.title}`} style={{ width: `${50 + (i % 3) * 15}%` }} />
           <span className={`skeleton ${styles.meta}`} />
-          <span className={`skeleton ${styles.meta}`} />
         </div>
       ))}
     </>

@@ -11,6 +11,9 @@ interface TaskRowProps {
 
 export function TaskRow({ task, last = false, onClick }: TaskRowProps) {
   const done = task.status === 'done';
+  const meta = [task.code, task.deadline ? formatDateShort(task.deadline) : null]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <button
@@ -20,8 +23,7 @@ export function TaskRow({ task, last = false, onClick }: TaskRowProps) {
     >
       <PriorityDot priority={task.priority} />
       <span className={styles.title}>{task.name}</span>
-      <span className={styles.code}>{task.code ?? ''}</span>
-      <span className={styles.date}>{task.deadline ? formatDateShort(task.deadline) : ''}</span>
+      <span className={styles.meta}>{meta}</span>
     </button>
   );
 }
