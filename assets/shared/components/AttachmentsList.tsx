@@ -1,8 +1,8 @@
-import React from 'react';
-import { Paperclip, Trash, Download } from 'lucide-react';
+import React, { useState } from 'react';
+import { Paperclip, Trash, Download, Loader2 } from 'lucide-react';
 import { useLazyGetAttachmentDownloadUrlQuery } from '../../features/attachments';
 import type { AttachmentResponseDto } from '../../features/attachments';
-import { formatFileSize } from '../utils';
+import { formatFileSize, shareOrDownloadFiles, willShareFiles } from '../utils';
 import styles from './AttachmentsList.module.css';
 
 function AttachmentItem({
@@ -15,44 +15,70 @@ function AttachmentItem({
   last?: boolean;
 }) {
   const [fetchDownloadUrl, { isFetching }] = useLazyGetAttachmentDownloadUrlQuery();
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
 
   const handleDownload = async () => {
-    const { downloadUrl } = await fetchDownloadUrl(attachment.id).unwrap();
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = downloadUrl;
-    document.body.appendChild(iframe);
-    setTimeout(() => document.body.removeChild(iframe), 2000);
+    const result = await fetchDownloadUrl(attachment.id).unwrap();
+
+    if (!willShareFiles([result])) {
+      await shareOrDownloadFiles([result]);
+      return;
+    }
+
+    setDownloadProgress(0);
+    try {
+      await shareOrDownloadFiles([result], (loaded, total) => {
+        setDownloadProgress(total > 0 ? loaded / total : 0);
+      });
+    } finally {
+      setDownloadProgress(null);
+    }
   };
 
+  const isDownloading = downloadProgress !== null;
+
   return (
-    <div className={`${styles.attachmentItem} ${last ? styles.last : ''}`}>
-      <Paperclip size={14} strokeWidth={1.75} className={styles.attachmentIcon} />
-      <div className={styles.attachmentMeta}>
-        <span className={styles.attachmentName}>{attachment.originFilename}</span>
-        <span className={styles.attachmentSize}>{formatFileSize(attachment.size)}</span>
-      </div>
-      <div className={styles.attachmentActions}>
-        <button
-          type="button"
-          className={styles.attachmentAction}
-          onClick={handleDownload}
-          disabled={isFetching}
-          aria-label={`Download ${attachment.originFilename}`}
-        >
-          <Download size={14} strokeWidth={1.75} />
-        </button>
-        {onRemove && (
+    <div className={`${styles.attachmentItemWrap} ${last ? styles.last : ''}`}>
+      <div className={styles.attachmentItem}>
+        <Paperclip size={14} strokeWidth={1.75} className={styles.attachmentIcon} />
+        <div className={styles.attachmentMeta}>
+          <span className={styles.attachmentName}>{attachment.originFilename}</span>
+          <span className={styles.attachmentSize}>{formatFileSize(attachment.size)}</span>
+        </div>
+        <div className={styles.attachmentActions}>
           <button
             type="button"
             className={styles.attachmentAction}
-            onClick={onRemove}
-            aria-label={`Remove ${attachment.originFilename}`}
+            onClick={handleDownload}
+            disabled={isFetching || isDownloading}
+            aria-label={`Download ${attachment.originFilename}`}
           >
-            <Trash size={14} strokeWidth={1.75} />
+            {isDownloading ? (
+              <Loader2 size={14} strokeWidth={1.75} className={styles.spinner} />
+            ) : (
+              <Download size={14} strokeWidth={1.75} />
+            )}
           </button>
-        )}
+          {onRemove && (
+            <button
+              type="button"
+              className={styles.attachmentAction}
+              onClick={onRemove}
+              aria-label={`Remove ${attachment.originFilename}`}
+            >
+              <Trash size={14} strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
       </div>
+      {isDownloading && (
+        <div className={styles.progressTrack}>
+          <div
+            className={styles.progressFill}
+            style={{ width: `${Math.max(4, downloadProgress * 100)}%` }}
+          />
+        </div>
+      )}
     </div>
   );
 }

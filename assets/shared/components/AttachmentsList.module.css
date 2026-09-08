@@ -5,16 +5,19 @@
   overflow: hidden;
 }
 
+.attachmentItemWrap {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.attachmentItemWrap.last {
+  border-bottom: none;
+}
+
 .attachmentItem {
   display: flex;
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-lg);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.attachmentItem.last {
-  border-bottom: none;
 }
 
 .attachmentIcon {
@@ -124,4 +127,14 @@
   background: var(--color-text-secondary);
   border-radius: var(--radius-full);
   transition: width 200ms var(--ease-out);
+}
+
+.spinner {
+  animation: spin 600ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

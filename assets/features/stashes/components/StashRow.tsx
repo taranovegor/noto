@@ -23,11 +23,13 @@ import styles from './StashRow.module.css';
 
 interface StashRowProps {
   stash: StashResponseDto;
-  onDownload?: (attachmentIds: string[]) => void;
+  onDownload?: (attachmentIds: string[], stashId: string) => void;
   onCopy?: (stash: StashResponseDto) => void;
   onPin?: (stash: StashResponseDto) => void;
   onArchive?: (stash: StashResponseDto) => void;
   isArchiving?: boolean;
+  isDownloading?: boolean;
+  downloadProgress?: number;
   isExpired?: boolean;
   last?: boolean;
 }
@@ -39,6 +41,8 @@ export function StashRow({
   onPin,
   onArchive,
   isArchiving,
+  isDownloading,
+  downloadProgress = 0,
   isExpired,
   last,
 }: StashRowProps) {
@@ -138,12 +142,20 @@ export function StashRow({
             className={`btn btn-ghost ${styles.actionBtn}`}
             onClick={(e) => {
               e.stopPropagation();
-              onDownload?.(stash.attachments!.map((a) => a.id));
+              onDownload?.(
+                stash.attachments!.map((a) => a.id),
+                stash.id,
+              );
             }}
+            disabled={isDownloading}
             title={isMultiFile ? 'Download all' : 'Download'}
             aria-label={isMultiFile ? 'Download all' : 'Download'}
           >
-            <Download size={15} strokeWidth={1.75} />
+            {isDownloading ? (
+              <Loader2 size={15} strokeWidth={1.75} className={styles.spinner} />
+            ) : (
+              <Download size={15} strokeWidth={1.75} />
+            )}
           </button>
         ) : (
           <button
@@ -234,8 +246,9 @@ export function StashRow({
                   className={`btn btn-ghost ${styles.fileRowAction}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDownload?.([attachment.id]);
+                    onDownload?.([attachment.id], stash.id);
                   }}
+                  disabled={isDownloading}
                   title={`Download ${attachment.originFilename}`}
                   aria-label={`Download ${attachment.originFilename}`}
                 >
@@ -270,6 +283,15 @@ export function StashRow({
       )}
 
       {isExpanded && isTextExpandable && <div className={styles.textExpand}>{stash.content}</div>}
+
+      {isDownloading && (
+        <div className={styles.progressTrack}>
+          <div
+            className={styles.progressFill}
+            style={{ width: `${Math.max(4, downloadProgress * 100)}%` }}
+          />
+        </div>
+      )}
 
       {previewAttachment && (
         <ImagePreviewModal

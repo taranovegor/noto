@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { parseError } from '../../../shared/utils';
+import { parseError, shareOrDownloadFiles, willShareFiles } from '../../../shared/utils';
 import { useAppDispatch } from '../../../shared/store/hooks';
 import { useGetBatchAttachmentDownloadUrlMutation } from '../../attachments';
 import { useRealtimeEvents } from '../../../shared/websocket';
@@ -17,16 +17,6 @@ import styles from './StashesList.module.css';
 
 const STASHES_QUERY_PARAMS = { limit: 200 };
 
-function downloadUrls(results: { downloadUrl: string }[]) {
-  for (const { downloadUrl } of results) {
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = downloadUrl;
-    document.body.appendChild(iframe);
-    setTimeout(() => document.body.removeChild(iframe), 2000);
-  }
-}
-
 interface StashesListProps {
   pending: PendingStashUpload[];
   onCancelUpload: (id: string) => void;
@@ -40,6 +30,8 @@ export function StashesList({ pending, onCancelUpload }: StashesListProps) {
   const [deleteStash] = useDeleteStashMutation();
   const [fetchBatchDownloadUrl] = useGetBatchAttachmentDownloadUrlMutation();
   const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState(0);
 
   useRealtimeEvents('stashes', {
     onCreated: useCallback(() => {
@@ -73,10 +65,24 @@ export function StashesList({ pending, onCancelUpload }: StashesListProps) {
   const unpinnedActive = activeStashes.filter((s) => !s.pinned);
 
   const handleDownload = useCallback(
-    async (attachmentIds: string[]) => {
+    async (attachmentIds: string[], stashId: string) => {
       try {
         const results = await fetchBatchDownloadUrl({ ids: attachmentIds }).unwrap();
-        downloadUrls(results);
+
+        if (!willShareFiles(results)) {
+          await shareOrDownloadFiles(results);
+          return;
+        }
+
+        setDownloadingId(stashId);
+        setDownloadProgress(0);
+        try {
+          await shareOrDownloadFiles(results, (loaded, total) => {
+            setDownloadProgress(total > 0 ? loaded / total : 0);
+          });
+        } finally {
+          setDownloadingId(null);
+        }
       } catch {
         // Download URL fetch failed — silent, user retries implicitly
       }
@@ -160,6 +166,8 @@ export function StashesList({ pending, onCancelUpload }: StashesListProps) {
                 onPin={handlePin}
                 onArchive={handleArchive}
                 isArchiving={archivingId === stash.id}
+                isDownloading={downloadingId === stash.id}
+                downloadProgress={downloadingId === stash.id ? downloadProgress : 0}
                 isExpired={false}
                 last={
                   i === pinnedActive.length - 1 &&
@@ -185,6 +193,8 @@ export function StashesList({ pending, onCancelUpload }: StashesListProps) {
                 onPin={handlePin}
                 onArchive={handleArchive}
                 isArchiving={archivingId === stash.id}
+                isDownloading={downloadingId === stash.id}
+                downloadProgress={downloadingId === stash.id ? downloadProgress : 0}
                 isExpired={false}
                 last={i === unpinnedActive.length - 1}
               />
@@ -206,6 +216,8 @@ export function StashesList({ pending, onCancelUpload }: StashesListProps) {
                 onPin={handlePin}
                 onArchive={handleArchive}
                 isArchiving={archivingId === stash.id}
+                isDownloading={downloadingId === stash.id}
+                downloadProgress={downloadingId === stash.id ? downloadProgress : 0}
                 isExpired={true}
                 last={i === expiredStashes.length - 1}
               />
