@@ -242,6 +242,15 @@
   opacity: 1;
 }
 
+.textExpand {
+  padding: 0 var(--space-lg) var(--space-md) calc(var(--space-lg) + 18px + var(--space-md));
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* Pending upload progress bar */
 
 .progressTrack {

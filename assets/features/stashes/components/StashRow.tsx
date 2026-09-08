@@ -65,6 +65,8 @@ export function StashRow({
   const firstAttachment = hasAttachments ? stash.attachments![0] : null;
   const attachmentCount = stash.attachments?.length ?? 0;
   const isMultiFile = isFileStash && attachmentCount > 1;
+  const isTextExpandable = !isFileStash && !!stash.content && stash.content.length > 80;
+  const isExpandableRow = isMultiFile || isTextExpandable;
 
   let IconComponent = FileText;
   let title = '';
@@ -172,7 +174,7 @@ export function StashRow({
 
   return (
     <div className={`${styles.row} ${last ? styles.last : ''}`}>
-      {isMultiFile ? (
+      {isExpandableRow ? (
         <div
           className={`${styles.mainRow} ${styles.mainRowClickable}`}
           onClick={() => setIsExpanded((v) => !v)}
@@ -192,7 +194,7 @@ export function StashRow({
         <div className={styles.mainRow}>{rowContent}</div>
       )}
 
-      {isExpanded && (
+      {isExpanded && isMultiFile && (
         <div className={styles.fileList}>
           {stash.attachments!.map((attachment) => {
             const FileIcon = getMimeTypeIcon(attachment.mimeType);
@@ -216,6 +218,8 @@ export function StashRow({
           })}
         </div>
       )}
+
+      {isExpanded && isTextExpandable && <div className={styles.textExpand}>{stash.content}</div>}
     </div>
   );
 }
