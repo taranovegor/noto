@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type IconVariant = 'system' | 'light' | 'dark';
+export type IconVariant = 'system' | 'light' | 'dark' | 'tinted';
 
 const ICON_VARIANT_KEY = 'iconVariant';
 
 function readStoredIconVariant(): IconVariant {
   try {
     const stored = localStorage.getItem(ICON_VARIANT_KEY);
-    if (stored === 'light' || stored === 'dark') return stored;
+    if (stored === 'light' || stored === 'dark' || stored === 'tinted') return stored;
   } catch {
     // localStorage unavailable — fall back to system
   }
@@ -17,7 +17,10 @@ function readStoredIconVariant(): IconVariant {
 const ICON_HREF = '/icons/icon-180.png';
 
 function applyIconVariant(variant: IconVariant): void {
-  const href = variant === 'dark' ? ICON_HREF.replace(/(\.\w+)$/, '-dark$1') : ICON_HREF;
+  const href =
+    variant === 'dark' || variant === 'tinted'
+      ? ICON_HREF.replace(/(\.\w+)$/, `-${variant}$1`)
+      : ICON_HREF;
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', href);
 }
 

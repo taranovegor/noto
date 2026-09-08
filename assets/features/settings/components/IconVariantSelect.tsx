@@ -1,4 +1,4 @@
-import { Monitor, Sun, Moon } from 'lucide-react';
+import { Monitor, Sun, Moon, Droplet } from 'lucide-react';
 import { useIconVariant, type IconVariant } from '../../../shared/hooks';
 import styles from './ThemeSelect.module.css';
 
@@ -6,6 +6,7 @@ const OPTIONS: { value: IconVariant; label: string; icon: typeof Monitor }[] = [
   { value: 'system', label: 'System', icon: Monitor },
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'tinted', label: 'Tinted', icon: Droplet },
 ];
 
 export function IconVariantSelect() {
