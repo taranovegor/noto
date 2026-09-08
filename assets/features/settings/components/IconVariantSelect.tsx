@@ -13,7 +13,7 @@ export function IconVariantSelect() {
   const { variant, setVariant } = useIconVariant();
 
   return (
-    <div className={styles.group} role="radiogroup" aria-label="Force icon theme">
+    <div className={styles.group} role="radiogroup" aria-label="iOS home screen icon">
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const active = variant === value;
         return (

@@ -34,7 +34,7 @@ export function SettingsPage() {
         </div>
 
         <div className={styles.row}>
-          <span className={styles.label}>Force icon theme</span>
+          <span className={styles.label}>iOS home screen icon</span>
           <IconVariantSelect />
         </div>
 
