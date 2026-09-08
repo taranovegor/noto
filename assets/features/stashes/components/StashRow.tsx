@@ -12,10 +12,13 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
-import { getMimeTypeIcon, type StashResponseDto } from '../index';
+import { getMimeTypeIcon, isImageMimeType, type StashResponseDto } from '../index';
 import type { PendingStashUpload } from '../hooks/useCreateStash';
 import { RelativeTime } from '../../../shared/components';
 import { formatFileSize } from '../../../shared/utils';
+import { useLazyGetAttachmentDownloadUrlQuery } from '../../attachments';
+import type { AttachmentResponseDto } from '../../attachments';
+import { ImagePreviewModal } from './ImagePreviewModal';
 import styles from './StashRow.module.css';
 
 interface StashRowProps {
@@ -41,7 +44,18 @@ export function StashRow({
 }: StashRowProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [previewAttachment, setPreviewAttachment] = useState<AttachmentResponseDto | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout>>(null);
+  const [fetchPreviewUrl, { data: previewData, isFetching: isPreviewFetching }] =
+    useLazyGetAttachmentDownloadUrlQuery();
+
+  const openPreview = useCallback(
+    (attachment: AttachmentResponseDto) => {
+      setPreviewAttachment(attachment);
+      fetchPreviewUrl(attachment.id);
+    },
+    [fetchPreviewUrl],
+  );
 
   const handleCopy = useCallback(
     (e: React.MouseEvent) => {
@@ -66,7 +80,17 @@ export function StashRow({
   const attachmentCount = stash.attachments?.length ?? 0;
   const isMultiFile = isFileStash && attachmentCount > 1;
   const isTextExpandable = !isFileStash && !!stash.content && stash.content.length > 80;
-  const isExpandableRow = isMultiFile || isTextExpandable;
+  const isSingleImage =
+    isFileStash && !isMultiFile && !!firstAttachment && isImageMimeType(firstAttachment.mimeType);
+  const isExpandableRow = isMultiFile || isTextExpandable || isSingleImage;
+
+  const handleMainRowClick = () => {
+    if (isMultiFile || isTextExpandable) {
+      setIsExpanded((v) => !v);
+    } else if (isSingleImage && firstAttachment) {
+      openPreview(firstAttachment);
+    }
+  };
 
   let IconComponent = FileText;
   let title = '';
@@ -177,16 +201,16 @@ export function StashRow({
       {isExpandableRow ? (
         <div
           className={`${styles.mainRow} ${styles.mainRowClickable}`}
-          onClick={() => setIsExpanded((v) => !v)}
+          onClick={handleMainRowClick}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              setIsExpanded((v) => !v);
+              handleMainRowClick();
             }
           }}
-          aria-expanded={isExpanded}
+          aria-expanded={isMultiFile || isTextExpandable ? isExpanded : undefined}
         >
           {rowContent}
         </div>
@@ -198,8 +222,9 @@ export function StashRow({
         <div className={styles.fileList}>
           {stash.attachments!.map((attachment) => {
             const FileIcon = getMimeTypeIcon(attachment.mimeType);
-            return (
-              <div key={attachment.id} className={styles.fileRow}>
+            const isImage = isImageMimeType(attachment.mimeType);
+            const fileRowContent = (
+              <>
                 <div className={styles.fileRowIcon}>
                   <FileIcon size={14} strokeWidth={1.75} />
                 </div>
@@ -207,12 +232,37 @@ export function StashRow({
                 <span className={styles.fileRowSize}>{formatFileSize(attachment.size)}</span>
                 <button
                   className={`btn btn-ghost ${styles.fileRowAction}`}
-                  onClick={() => onDownload?.([attachment.id])}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDownload?.([attachment.id]);
+                  }}
                   title={`Download ${attachment.originFilename}`}
                   aria-label={`Download ${attachment.originFilename}`}
                 >
                   <Download size={13} strokeWidth={1.75} />
                 </button>
+              </>
+            );
+
+            return isImage ? (
+              <div
+                key={attachment.id}
+                className={`${styles.fileRow} ${styles.fileRowClickable}`}
+                onClick={() => openPreview(attachment)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openPreview(attachment);
+                  }
+                }}
+              >
+                {fileRowContent}
+              </div>
+            ) : (
+              <div key={attachment.id} className={styles.fileRow}>
+                {fileRowContent}
               </div>
             );
           })}
@@ -220,6 +270,15 @@ export function StashRow({
       )}
 
       {isExpanded && isTextExpandable && <div className={styles.textExpand}>{stash.content}</div>}
+
+      {previewAttachment && (
+        <ImagePreviewModal
+          filename={previewAttachment.originFilename}
+          src={previewData?.id === previewAttachment.id ? previewData.downloadUrl : undefined}
+          loading={isPreviewFetching || previewData?.id !== previewAttachment.id}
+          onClose={() => setPreviewAttachment(null)}
+        />
+      )}
     </div>
   );
 }

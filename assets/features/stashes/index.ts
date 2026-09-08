@@ -1,3 +1,3 @@
 export type { StashType, StashResponseDto, CreateStashDto, UpdateStashDto } from './types';
 
-export { getMimeTypeIcon } from './constants';
+export { getMimeTypeIcon, isImageMimeType } from './constants';

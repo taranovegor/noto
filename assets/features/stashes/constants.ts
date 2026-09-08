@@ -20,6 +20,8 @@ const MIME_TYPE_ICONS: Record<string, LucideIcon> = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': Table,
 };
 
+export const isImageMimeType = (mimeType: string): boolean => mimeType.startsWith('image/');
+
 export const getMimeTypeIcon = (mimeType: string): LucideIcon => {
   if (MIME_TYPE_ICONS[mimeType]) {
     return MIME_TYPE_ICONS[mimeType];

@@ -203,6 +203,10 @@
   background: var(--color-hover);
 }
 
+.fileRowClickable {
+  cursor: pointer;
+}
+
 .fileRowIcon {
   display: flex;
   align-items: center;
