@@ -3,6 +3,8 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import { PushToggle } from '../../pushes';
 import { usePushSubscription } from '../../pushes/hooks/usePushSubscription';
 import { PageShell } from '../../../shared/components/PageShell';
+import { ThemeSelect } from './ThemeSelect';
+import { IconVariantSelect } from './IconVariantSelect';
 import styles from './SettingsPage.module.css';
 
 export function SettingsPage() {
@@ -25,6 +27,16 @@ export function SettingsPage() {
             <span className={styles.value}>{user.email}</span>
           </div>
         )}
+
+        <div className={styles.row}>
+          <span className={styles.label}>Theme</span>
+          <ThemeSelect />
+        </div>
+
+        <div className={styles.row}>
+          <span className={styles.label}>Force icon theme</span>
+          <IconVariantSelect />
+        </div>
 
         {isSupported && (
           <div className={styles.row}>

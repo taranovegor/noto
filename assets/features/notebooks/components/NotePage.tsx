@@ -183,7 +183,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
       extraActions={
         <button
           type="button"
-          className="btn"
+          className="btn btn-surface"
           onClick={() => fileInputRef.current?.click()}
           disabled={attachUploading}
         >

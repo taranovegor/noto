@@ -2,15 +2,15 @@ import { TaskStatus, TaskPriority } from './types';
 import { ColorOption } from '../../shared/types';
 
 export const STATUS_OPTIONS: ColorOption<TaskStatus>[] = [
-  { value: 'backlog', label: 'Backlog', bg: '#fdebec', text: '#9f2f2d' },
-  { value: 'in_progress', label: 'In Progress', bg: '#e1f3fe', text: '#1f6c9f' },
-  { value: 'done', label: 'Done', bg: '#edf3ec', text: '#346538' },
+  { value: 'backlog', label: 'Backlog', bg: 'var(--red-100)', text: 'var(--red-700)' },
+  { value: 'in_progress', label: 'In Progress', bg: 'var(--blue-100)', text: 'var(--blue-700)' },
+  { value: 'done', label: 'Done', bg: 'var(--green-100)', text: 'var(--green-700)' },
 ];
 
 export const PRIORITY_OPTIONS: ColorOption<TaskPriority>[] = [
-  { value: 'low', label: 'Low', bg: '#eef5e9', text: '#2d6a2d' },
-  { value: 'medium', label: 'Medium', bg: '#fbf3db', text: '#956400' },
-  { value: 'high', label: 'High', bg: '#fdebec', text: '#9f2f2d' },
+  { value: 'low', label: 'Low', bg: 'var(--green-100)', text: 'var(--green-700)' },
+  { value: 'medium', label: 'Medium', bg: 'var(--amber-100)', text: 'var(--amber-700)' },
+  { value: 'high', label: 'High', bg: 'var(--red-100)', text: 'var(--red-700)' },
 ];
 
 export const STATUS_LABEL_MAP = new Map(STATUS_OPTIONS.map((o) => [o.value, o.label]));

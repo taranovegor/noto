@@ -9,3 +9,7 @@ export { useInfiniteScroll } from './useInfiniteScroll';
 export { useIsDataStale } from './useIsDataStale';
 export { useScrollRestoration, clearScrollKeys, createScrollKey } from './useScrollRestoration';
 export { useMobileSearch } from './useMobileSearch';
+export { useTheme } from './useTheme';
+export type { ThemePreference } from './useTheme';
+export { useIconVariant } from './useIconVariant';
+export type { IconVariant } from './useIconVariant';

@@ -249,7 +249,7 @@ export function TaskPage() {
       extraActions={
         <button
           type="button"
-          className="btn"
+          className="btn btn-surface"
           onClick={() => fileInputRef.current?.click()}
           disabled={attachUploading}
         >

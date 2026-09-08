@@ -34,9 +34,9 @@
 }
 
 .badgeActive {
-  background-color: var(--color-text);
-  color: #ffffff;
-  border-color: var(--color-text);
+  background-color: var(--color-fg);
+  color: var(--color-fg-inverse);
+  border-color: var(--color-fg);
 }
 
 .badgeInactive {
