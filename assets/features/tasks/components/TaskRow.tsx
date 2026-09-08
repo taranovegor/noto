@@ -23,7 +23,7 @@ export function TaskRow({ task, last = false, onClick }: TaskRowProps) {
     >
       <PriorityDot priority={task.priority} />
       <span className={styles.title}>{task.name}</span>
-      <span className={styles.meta}>{meta}</span>
+      {meta && <span className={styles.meta}>{meta}</span>}
     </button>
   );
 }
