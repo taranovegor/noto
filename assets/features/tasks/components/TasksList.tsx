@@ -37,12 +37,7 @@ export function TasksList() {
   const tasks = React.useMemo(() => {
     const all = data?.pages.flat() ?? [];
     const seen = new Set<string>();
-    const deduped = all.filter((t) => !seen.has(t.id) && seen.add(t.id));
-    return deduped.sort((a, b) => {
-      const aDone = a.status === 'done';
-      const bDone = b.status === 'done';
-      return aDone === bDone ? 0 : aDone ? 1 : -1;
-    });
+    return all.filter((t) => !seen.has(t.id) && seen.add(t.id));
   }, [data?.pages]);
 
   const { sentinelRef } = useInfiniteScroll(

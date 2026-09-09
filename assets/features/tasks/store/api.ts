@@ -26,7 +26,7 @@ const tasksApi = api.injectEndpoints({
         if (projectId) filters.push(`filter[projectId]=${encodeURIComponent(projectId)}`);
         if (status) filters.push(`filter[status]=${encodeURIComponent(status)}`);
         const filterQs = filters.length ? `&${filters.join('&')}` : '';
-        return `/tasks?limit=${PAGE_SIZE}&offset=${offset}&sort=-updatedAt${filterQs}`;
+        return `/tasks?limit=${PAGE_SIZE}&offset=${offset}&sort=done;-updatedAt${filterQs}`;
       },
       transformResponse: (res: ListResponse<TaskResponseDto>) => res.data,
       providesTags: ['Tasks'],

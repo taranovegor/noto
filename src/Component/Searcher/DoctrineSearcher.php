@@ -4,8 +4,10 @@ namespace App\Component\Searcher;
 
 use App\Component\Searcher\Configurator\SearchConfigurator;
 use App\Component\Searcher\Context\DoctrineFilterContext;
+use App\Component\Searcher\Context\DoctrineSortContext;
 use App\Component\Searcher\Definition\FilterHandlerInterface;
 use App\Component\Searcher\Definition\SearchableDefinitionInterface;
+use App\Component\Searcher\Definition\SortHandlerInterface;
 use App\Component\Searcher\Dto\SearchableInterface;
 use App\Component\Searcher\Enum\FilterOperator;
 use App\Component\Searcher\Loader\SearchDefinitionLoader;
@@ -34,6 +36,8 @@ final readonly class DoctrineSearcher implements SearcherInterface
         private SearchDefinitionLoader $searchDefinitionLoader,
         #[AutowireLocator(FilterHandlerInterface::class)]
         private ContainerInterface $filterHandlers,
+        #[AutowireLocator(SortHandlerInterface::class)]
+        private ContainerInterface $sortHandlers,
     ) {
     }
 
@@ -57,7 +61,7 @@ final readonly class DoctrineSearcher implements SearcherInterface
         }
 
         if ($criteria->hasSorting()) {
-            $this->applySorting($qb, $criteria);
+            $this->applySorting($qb, $criteria, $configurator);
         }
 
         if (!$criteria->hasPagination()) {
@@ -147,8 +151,8 @@ final readonly class DoctrineSearcher implements SearcherInterface
             $filterDefinition = $configurator->getFilterDefinition($field);
 
             if ($filterDefinition?->getHandler()) {
-                $handler = $this->resolveService($filterDefinition->getHandler());
-                ($handler)($context, $filterCondition->operator, $filterCondition->value);
+                $handler = $this->resolveFilterHandler($filterDefinition->getHandler());
+                $handler($context, $filterCondition->operator, $filterCondition->value);
             } else {
                 $this->applyStandardFilter($qb, $field, $filterCondition->operator, $filterCondition->value, $paramName);
             }
@@ -185,9 +189,17 @@ final readonly class DoctrineSearcher implements SearcherInterface
     /**
      * Apply sorting to the query builder.
      */
-    private function applySorting(QueryBuilder $qb, SearchCriteria $criteria): void
+    private function applySorting(QueryBuilder $qb, SearchCriteria $criteria, SearchConfigurator $configurator): void
     {
         foreach ($criteria->getSorting() as $field => $direction) {
+            $sortDefinition = $configurator->getSortDefinition($field);
+
+            if ($sortDefinition?->getHandler()) {
+                $handler = $this->resolveSortHandler($sortDefinition->getHandler());
+                $handler(new DoctrineSortContext('e', $qb), $direction);
+                continue;
+            }
+
             $qb->addOrderBy("e.$field", strtoupper($direction->value));
         }
     }
@@ -213,14 +225,26 @@ final readonly class DoctrineSearcher implements SearcherInterface
     }
 
     /**
-     * Resolve a filter handler (either a closure or a service from the handler locator).
+     * Resolve a filter handler (either a closure or a service from the filter handler locator).
      */
-    private function resolveService(string|callable $service): callable
+    private function resolveFilterHandler(string|callable $service): callable
     {
         if (is_callable($service) && !is_string($service)) {
             return $service;
         }
 
         return $this->filterHandlers->get($service);
+    }
+
+    /**
+     * Resolve a sort handler (either a closure or a service from the sort handler locator).
+     */
+    private function resolveSortHandler(string|callable $service): callable
+    {
+        if (is_callable($service) && !is_string($service)) {
+            return $service;
+        }
+
+        return $this->sortHandlers->get($service);
     }
 }

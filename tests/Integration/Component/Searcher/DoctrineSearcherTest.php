@@ -222,6 +222,91 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->assertNull($result->getPagination());
     }
 
+    public function testSearchWithDoneSortOrdersOpenTasksBeforeDone(): void
+    {
+        $task1 = new Task('Done Task');
+        $task1->status = TaskStatus::Done;
+        $task2 = new Task('Backlog Task');
+        $task2->status = TaskStatus::Backlog;
+        $task3 = new Task('In Progress Task');
+        $task3->status = TaskStatus::InProgress;
+
+        $this->em->persist($task1);
+        $this->em->persist($task2);
+        $this->em->persist($task3);
+        $this->em->flush();
+
+        $sorting = [
+            new SortInstruction('done', SortDirection::ASC),
+        ];
+        $dto = $this->searchQuery([], $sorting, new PaginationDetails(20, 0));
+        $result = $this->searcher->search($dto);
+
+        $tasks = $result->getData();
+        $statuses = array_map(fn ($task) => $task->status->value, $tasks);
+
+        $this->assertCount(3, $tasks);
+        $this->assertSame('done', $statuses[2]);
+        $this->assertNotContains('done', array_slice($statuses, 0, 2));
+    }
+
+    public function testSearchWithDoneSortDescendingOrdersDoneTasksFirst(): void
+    {
+        $task1 = new Task('Backlog Task');
+        $task1->status = TaskStatus::Backlog;
+        $task2 = new Task('Done Task');
+        $task2->status = TaskStatus::Done;
+
+        $this->em->persist($task1);
+        $this->em->persist($task2);
+        $this->em->flush();
+
+        $sorting = [
+            new SortInstruction('done', SortDirection::DESC),
+        ];
+        $dto = $this->searchQuery([], $sorting, new PaginationDetails(20, 0));
+        $result = $this->searcher->search($dto);
+
+        $tasks = $result->getData();
+        $this->assertEquals('Done Task', $tasks[0]->name);
+        $this->assertEquals('Backlog Task', $tasks[1]->name);
+    }
+
+    public function testSearchWithDoneSortAndSecondaryUpdatedAtSort(): void
+    {
+        $task1 = new Task('Older Open');
+        $task1->status = TaskStatus::Backlog;
+        $this->em->persist($task1);
+        $this->em->flush();
+
+        sleep(1);
+
+        $task2 = new Task('Newer Open');
+        $task2->status = TaskStatus::InProgress;
+        $this->em->persist($task2);
+        $this->em->flush();
+
+        sleep(1);
+
+        $task3 = new Task('Done Task');
+        $task3->status = TaskStatus::Done;
+        $this->em->persist($task3);
+        $this->em->flush();
+
+        $sorting = [
+            new SortInstruction('done', SortDirection::ASC),
+            new SortInstruction('updatedAt', SortDirection::DESC),
+        ];
+        $dto = $this->searchQuery([], $sorting, new PaginationDetails(20, 0));
+        $result = $this->searcher->search($dto);
+
+        $tasks = $result->getData();
+        $this->assertCount(3, $tasks);
+        $this->assertEquals('Newer Open', $tasks[0]->name);
+        $this->assertEquals('Older Open', $tasks[1]->name);
+        $this->assertEquals('Done Task', $tasks[2]->name);
+    }
+
     public function testSearchWithFilterAndSorting(): void
     {
         $task1 = new Task('Task 1');

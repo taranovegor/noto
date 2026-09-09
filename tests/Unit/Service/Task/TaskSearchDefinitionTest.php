@@ -5,6 +5,7 @@ namespace App\Tests\Unit\Service\Task;
 use App\Component\Searcher\Configurator\SearchConfigurator;
 use App\Component\Searcher\Enum\FilterOperator;
 use App\Entity\Task;
+use App\Service\Task\TaskDoneSortHandler;
 use App\Service\Task\TaskSearchDefinition;
 use PHPUnit\Framework\TestCase;
 
@@ -61,6 +62,17 @@ class TaskSearchDefinitionTest extends TestCase
         $this->definition->configure($configurator);
 
         $this->assertTrue($configurator->isSortAllowed('id'));
+    }
+
+    public function testConfigureAddsSortableDoneFieldWithHandler(): void
+    {
+        $configurator = new SearchConfigurator();
+        $this->definition->configure($configurator);
+
+        $this->assertTrue($configurator->isSortAllowed('done'));
+        $definition = $configurator->getSortDefinition('done');
+        $this->assertNotNull($definition);
+        $this->assertSame(TaskDoneSortHandler::class, $definition->getHandler());
     }
 
     public function testConfigureDisallowsUnknownFilters(): void
