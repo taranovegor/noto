@@ -107,4 +107,62 @@ class ProjectManagerTest extends TestCase
             $this->assertSame(['github.com/acme/backend'], $project->remotes);
         }
     }
+
+    public function testCreateStoresTrimmedInstructions(): void
+    {
+        $this->projectRepository->expects($this->once())->method('add');
+
+        $project = $this->projectManager->create(new CreateProjectDto(
+            name: 'Test',
+            prefix: 'TST',
+            instructions: "  Business logic only.\n",
+        ));
+
+        $this->assertSame('Business logic only.', $project->instructions);
+    }
+
+    public function testCreateStoresNullForBlankInstructions(): void
+    {
+        $this->projectRepository->expects($this->once())->method('add');
+
+        $project = $this->projectManager->create(new CreateProjectDto(name: 'Test', prefix: 'TST', instructions: '  '));
+
+        $this->assertNull($project->instructions);
+    }
+
+    public function testUpdateReplacesInstructions(): void
+    {
+        $this->projectRepository->expects($this->never())->method('add');
+
+        $project = new Project('Test', 'TST');
+        $project->instructions = 'Old rules.';
+
+        $this->projectManager->update($project, new UpdateProjectDto(instructions: 'New rules.'));
+
+        $this->assertSame('New rules.', $project->instructions);
+    }
+
+    public function testUpdateKeepsInstructionsWhenNull(): void
+    {
+        $this->projectRepository->expects($this->never())->method('add');
+
+        $project = new Project('Test', 'TST');
+        $project->instructions = 'Rules.';
+
+        $this->projectManager->update($project, new UpdateProjectDto(name: 'Renamed'));
+
+        $this->assertSame('Rules.', $project->instructions);
+    }
+
+    public function testUpdateClearsInstructionsWhenBlank(): void
+    {
+        $this->projectRepository->expects($this->never())->method('add');
+
+        $project = new Project('Test', 'TST');
+        $project->instructions = 'Rules.';
+
+        $this->projectManager->update($project, new UpdateProjectDto(instructions: ''));
+
+        $this->assertNull($project->instructions);
+    }
 }

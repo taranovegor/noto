@@ -37,6 +37,10 @@ class Project implements ReferenceableInterface, HasUpdatedAtInterface
     #[ORM\Column(type: 'json', options: ['default' => '[]'])]
     public array $remotes = [];
 
+    /** Markdown rules for writing the project's tasks; null means the project has none. */
+    #[ORM\Column(type: 'text', nullable: true)]
+    public ?string $instructions = null;
+
     /** @var Collection<int, Task> */
     #[ORM\OneToMany(targetEntity: Task::class, mappedBy: 'project')]
     public private(set) Collection $tasks;

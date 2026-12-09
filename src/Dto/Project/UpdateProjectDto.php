@@ -11,7 +11,8 @@ final readonly class UpdateProjectDto
 {
     /**
      * @param array<string>|null $aliases
-     * @param array<string>|null $remotes git remote URLs; null keeps the current list
+     * @param array<string>|null $remotes      git remote URLs; null keeps the current list
+     * @param string|null        $instructions null keeps the current text, a blank string clears it
      */
     public function __construct(
         public ?string $name = null,
@@ -20,6 +21,7 @@ final readonly class UpdateProjectDto
         public ?array $aliases = null,
         #[Assert\All([new RemoteUrl()])]
         public ?array $remotes = null,
+        public ?string $instructions = null,
     ) {
     }
 }

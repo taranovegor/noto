@@ -22,6 +22,25 @@ class ProjectTool extends AbstractTool
     }
 
     #[McpTool(
+        name: 'get_project',
+        description: '[Query Tool] Get a project by UUID with its task-writing rules (`instructions`). Call it before you create or update a task in the project, and follow the rules.',
+        annotations: new ToolAnnotations(
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+        ),
+    )]
+    public function get(
+        RequestContext $context,
+        #[Schema(description: 'UUID of the project', format: 'uuid')]
+        string $projectId,
+    ): CallToolResult {
+        return $this->handle($context, fn (): object => $this->factory->createDetails(
+            $this->projectManager->get(Uuid::fromString($projectId)),
+        ));
+    }
+
+    #[McpTool(
         name: 'create_project',
         description: '[Create Tool] Create a new project.',
         annotations: new ToolAnnotations(
@@ -58,13 +77,18 @@ class ProjectTool extends AbstractTool
             'items' => ['type' => 'string'],
             'example' => ['git@github.com:acme/backend.git', 'https://github.com/acme/frontend'],
         ],
+        'instructions' => [
+            'type' => ['string', 'null'],
+            'description' => 'Optional Markdown rules for writing the project\'s tasks: structure, formatting and amount of detail of task names and notes.',
+            'example' => 'Write notes as business logic only. Do not name classes or files.',
+        ],
     ], required: ['name', 'prefix'])]
     public function create(RequestContext $context): CallToolResult
     {
         return $this->handle($context, function (CreateProjectDto $dto): object {
             $project = $this->projectManager->create($dto);
 
-            return $this->factory->create($project);
+            return $this->factory->createDetails($project);
         });
     }
 
@@ -105,6 +129,11 @@ class ProjectTool extends AbstractTool
             'items' => ['type' => 'string'],
             'example' => ['git@github.com:acme/backend.git'],
         ],
+        'instructions' => [
+            'type' => ['string', 'null'],
+            'description' => 'New Markdown rules for writing the project\'s tasks. Replaces the entire text. Pass an empty string to clear the rules. Omit to keep the current value.',
+            'example' => 'Write notes as business logic only. Do not name classes or files.',
+        ],
     ])]
     public function update(
         RequestContext $context,
@@ -115,7 +144,7 @@ class ProjectTool extends AbstractTool
             $project = $this->projectManager->get(Uuid::fromString($projectId));
             $this->projectManager->update($project, $dto);
 
-            return $this->factory->create($project);
+            return $this->factory->createDetails($project);
         });
     }
 }

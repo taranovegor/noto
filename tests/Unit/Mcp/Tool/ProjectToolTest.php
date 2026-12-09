@@ -66,4 +66,13 @@ class ProjectToolTest extends TestCase
         $method = $reflection->getMethod('update');
         $this->assertTrue($method->isPublic());
     }
+
+    public function testToolHasGetMethod(): void
+    {
+        $reflection = new \ReflectionClass($this->tool);
+        $this->assertTrue($reflection->hasMethod('get'));
+
+        $method = $reflection->getMethod('get');
+        $this->assertTrue($method->isPublic());
+    }
 }

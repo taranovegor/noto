@@ -29,6 +29,7 @@ final readonly class ProjectManager
         $project = new Project($dto->name, $dto->prefix);
         $project->aliases = $dto->aliases;
         $project->remotes = $this->normalizeRemotes($dto->remotes);
+        $project->instructions = $this->normalizeInstructions($dto->instructions);
 
         $this->projectRepository->add($project);
 
@@ -63,7 +64,21 @@ final readonly class ProjectManager
             $project->remotes = $this->normalizeRemotes($dto->remotes);
         }
 
+        if (null !== $dto->instructions) {
+            $project->instructions = $this->normalizeInstructions($dto->instructions);
+        }
+
         $this->flusher->flush();
+    }
+
+    /**
+     * @return string|null trimmed text, or null for a blank or missing one
+     */
+    private function normalizeInstructions(?string $instructions): ?string
+    {
+        $instructions = trim($instructions ?? '');
+
+        return '' === $instructions ? null : $instructions;
     }
 
     /**

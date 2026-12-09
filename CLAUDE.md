@@ -169,7 +169,11 @@ The project includes an MCP server exposing task and project management capabili
 - **Resources** — read-only access to projects and tasks (e.g., `project://`, `task://{id}`)
 - **Tools** — create, update, and search tasks/projects with filtering and pagination
 
-All resources and tools are fully documented with examples and parameter details. Configuration and detailed instructions are in `config/packages/mcp.yaml`.
+All resources and tools are fully documented with examples and parameter details. Configuration is in `config/packages/mcp.yaml`.
+
+The server sends clients the instructions from the file at `MCP_INSTRUCTIONS_FILE`. By default it is `config/mcp/instructions.md`, which holds only neutral rules. To use private instructions on a deployment, point `MCP_INSTRUCTIONS_FILE` to a file outside the repository and restart the workers.
+
+Each project has an optional `instructions` field: Markdown rules for writing its tasks. Agents read it through the `get_project` tool.
 
 ---
 

@@ -2,6 +2,7 @@
 
 namespace App\Factory\Project;
 
+use App\Dto\Project\ProjectDetailsResponseDto;
 use App\Dto\Project\ProjectResponseDto;
 use App\Entity\Project;
 
@@ -16,6 +17,19 @@ class ProjectResponseDtoFactory
             $project->aliases,
             $project->remotes,
             $project->createdAt,
+        );
+    }
+
+    public function createDetails(Project $project): ProjectDetailsResponseDto
+    {
+        return new ProjectDetailsResponseDto(
+            $project->id,
+            $project->name,
+            $project->prefix,
+            $project->aliases,
+            $project->remotes,
+            $project->createdAt,
+            $project->instructions,
         );
     }
 }

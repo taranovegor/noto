@@ -22,6 +22,7 @@ final readonly class CreateProjectDto
         public array $aliases = [],
         #[Assert\All([new RemoteUrl()])]
         public array $remotes = [],
+        public ?string $instructions = null,
     ) {
     }
 }

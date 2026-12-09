@@ -55,7 +55,7 @@ class ProjectResource extends AbstractResource
     #[McpResourceTemplate(
         uriTemplate: 'project://{projectId}',
         name: 'project',
-        description: 'Single project by UUID. Contains: id, name, prefix (3-uppercase chars, used to auto-generate task codes like PRJ-42), aliases (alternative names), remotes (normalized git remote URLs of the repositories of the project), status, createdAt, updatedAt. Use after listing projects with project:// or when you have a projectId.',
+        description: 'Single project by UUID. Contains: id, name, prefix (3-uppercase chars, used to auto-generate task codes like PRJ-42), aliases (alternative names), remotes (normalized git remote URLs of the repositories of the project), instructions (Markdown rules for writing the project\'s tasks, or null), createdAt. Use after listing projects with project:// or when you have a projectId.',
         mimeType: 'application/json',
     )]
     public function get(string $projectId): TextResourceContents
@@ -66,7 +66,7 @@ class ProjectResource extends AbstractResource
             throw new ResourceNotFoundException(sprintf('project://%s', $projectId));
         }
 
-        $dto = $this->factory->create($project);
+        $dto = $this->factory->createDetails($project);
 
         return $this->textResource("project://{$dto->id}", $dto);
     }
