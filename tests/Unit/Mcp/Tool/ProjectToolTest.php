@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Mcp\Tool;
 
+use App\Component\Git\RemoteUrlNormalizer;
 use App\Factory\Project\ProjectResponseDtoFactory;
 use App\Mcp\Tool\ProjectTool;
 use App\Repository\ProjectRepository;
@@ -22,7 +23,7 @@ class ProjectToolTest extends TestCase
         $projectRepository = $this->createStub(ProjectRepository::class);
         $flusher = $this->createStub(Flusher::class);
 
-        $this->projectManager = new ProjectManager($projectRepository, $flusher);
+        $this->projectManager = new ProjectManager($projectRepository, new RemoteUrlNormalizer(), $flusher);
         $this->factory = $this->createStub(ProjectResponseDtoFactory::class);
         $this->container = $this->createStub(ContainerInterface::class);
 

@@ -36,7 +36,7 @@ class ProjectResource extends AbstractResource
     #[McpResource(
         uri: 'project://',
         name: 'projects',
-        description: 'List all projects. Each project has id, name, unique 3-char prefix (used for task codes), aliases, and timestamps.',
+        description: 'List all projects. Each project has id, name, unique 3-char prefix (used for task codes), aliases, remotes (git remote URLs of the repositories of the project), and timestamps.',
     )]
     public function list(): array
     {
@@ -55,7 +55,7 @@ class ProjectResource extends AbstractResource
     #[McpResourceTemplate(
         uriTemplate: 'project://{projectId}',
         name: 'project',
-        description: 'Single project by UUID. Contains: id, name, prefix (3-uppercase chars, used to auto-generate task codes like PRJ-42), aliases (alternative names), status, createdAt, updatedAt. Use after listing projects with project:// or when you have a projectId.',
+        description: 'Single project by UUID. Contains: id, name, prefix (3-uppercase chars, used to auto-generate task codes like PRJ-42), aliases (alternative names), remotes (normalized git remote URLs of the repositories of the project), status, createdAt, updatedAt. Use after listing projects with project:// or when you have a projectId.',
         mimeType: 'application/json',
     )]
     public function get(string $projectId): TextResourceContents

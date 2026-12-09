@@ -14,6 +14,7 @@ class ProjectResponseDtoFactory
             $project->name,
             $project->prefix,
             $project->aliases,
+            $project->remotes,
             $project->createdAt,
         );
     }

@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Mcp\Resource;
 
+use App\Component\Git\RemoteUrlNormalizer;
 use App\Component\Searcher\SearcherInterface;
 use App\Factory\Project\ProjectResponseDtoFactory;
 use App\Mcp\Resource\ProjectResource;
@@ -26,7 +27,7 @@ class ProjectResourceTest extends TestCase
         $projectRepository = $this->createStub(ProjectRepository::class);
         $flusher = $this->createStub(Flusher::class);
 
-        $this->projectManager = new ProjectManager($projectRepository, $flusher);
+        $this->projectManager = new ProjectManager($projectRepository, new RemoteUrlNormalizer(), $flusher);
         $this->factory = $this->createStub(ProjectResponseDtoFactory::class);
         $this->searcher = $this->createStub(SearcherInterface::class);
         $this->container = $this->createStub(ContainerInterface::class);

@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Mcp\Tool;
 
+use App\Component\Git\RemoteUrlNormalizer;
 use App\Component\Searcher\SearcherInterface;
 use App\Factory\Task\TaskResponseDtoFactory;
 use App\Mcp\Tool\TaskTool;
@@ -28,7 +29,7 @@ class TaskToolTest extends TestCase
         $taskRepository = $this->createStub(TaskRepository::class);
         $projectRepository = $this->createStub(ProjectRepository::class);
         $projectFlusher = $this->createStub(Flusher::class);
-        $projectManager = new ProjectManager($projectRepository, $projectFlusher);
+        $projectManager = new ProjectManager($projectRepository, new RemoteUrlNormalizer(), $projectFlusher);
 
         $codeGenerator = $this->createStub(TaskCodeGenerator::class);
         $linker = $this->createStub(LinkerInterface::class);

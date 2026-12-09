@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Service\Task;
 
+use App\Component\Git\RemoteUrlNormalizer;
 use App\Dto\Task\AttachTaskAttachmentsDto;
 use App\Dto\Task\CreateTaskDto;
 use App\Dto\Task\UpdateTaskDto;
@@ -37,7 +38,7 @@ class TaskManagerTest extends TestCase
 
         return new TaskManager(
             $repo ?? $this->createStub(TaskRepository::class),
-            $projectManager ?? new ProjectManager($projectRepository, $projectFlusher),
+            $projectManager ?? new ProjectManager($projectRepository, new RemoteUrlNormalizer(), $projectFlusher),
             $codeGenerator ?? $this->createStub(TaskCodeGenerator::class),
             $linker ?? $this->createStub(LinkerInterface::class),
             $flusher ?? $this->createStub(Flusher::class),
@@ -99,7 +100,7 @@ class TaskManagerTest extends TestCase
             ->with($projectId)
             ->willReturn($project);
 
-        $projectManager = new ProjectManager($projectRepo, $this->createStub(Flusher::class));
+        $projectManager = new ProjectManager($projectRepo, new RemoteUrlNormalizer(), $this->createStub(Flusher::class));
 
         $dto = new CreateTaskDto(
             projectId: $projectId,

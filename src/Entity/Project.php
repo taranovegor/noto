@@ -33,6 +33,10 @@ class Project implements ReferenceableInterface, HasUpdatedAtInterface
     #[ORM\Column(type: 'json')]
     public array $aliases = [];
 
+    /** @var list<string> */
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    public array $remotes = [];
+
     /** @var Collection<int, Task> */
     #[ORM\OneToMany(targetEntity: Task::class, mappedBy: 'project')]
     public private(set) Collection $tasks;

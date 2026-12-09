@@ -52,13 +52,19 @@ class ProjectTool extends AbstractTool
             'items' => ['type' => 'string'],
             'example' => ['backend', 'api'],
         ],
+        'remotes' => [
+            'type' => 'array',
+            'description' => 'Optional git remote URLs of the project\'s repositories, in SSH, HTTPS or scp-like form. Stored in normalized form "host/namespace/name".',
+            'items' => ['type' => 'string'],
+            'example' => ['git@github.com:acme/backend.git', 'https://github.com/acme/frontend'],
+        ],
     ], required: ['name', 'prefix'])]
     public function create(RequestContext $context): CallToolResult
     {
         return $this->handle($context, function (CreateProjectDto $dto): object {
-            $task = $this->projectManager->create($dto);
+            $project = $this->projectManager->create($dto);
 
-            return $this->factory->create($task);
+            return $this->factory->create($project);
         });
     }
 
@@ -92,6 +98,12 @@ class ProjectTool extends AbstractTool
             'description' => 'New list of aliases. Replaces the entire existing list. Pass empty array to clear aliases. Omit to keep the current value.',
             'items' => ['type' => 'string'],
             'example' => ['backend', 'rest-api', 'server'],
+        ],
+        'remotes' => [
+            'type' => ['array', 'null'],
+            'description' => 'New list of git remote URLs. Replaces the entire existing list. Pass empty array to clear remotes. Omit to keep the current value.',
+            'items' => ['type' => 'string'],
+            'example' => ['git@github.com:acme/backend.git'],
         ],
     ])]
     public function update(
