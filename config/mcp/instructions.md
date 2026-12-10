@@ -24,7 +24,7 @@ Noto provides task and project management via resources and tools. All available
 - `lte:value` — less than or equal
 
 **Examples:**
-- `status: "in:backlog,in_progress"` → tasks that are either backlog or in_progress
-- `status: "neq:done"` → tasks that are not done
+- `completed: false` → open tasks only
+- `completed: true` → completed tasks only
 - `deadline: "gte:2026-05-01"` → tasks with deadline on or after May 1, 2026
 - `priority: "eq:high"` or `priority: "high"` → high priority only (eq is default)

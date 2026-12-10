@@ -5,7 +5,7 @@ import styles from './InlineSelect.module.css';
 interface InlineSelectProps<T extends string> {
   options: ColorOption<T>[];
   value: T | undefined;
-  emptyLabel: string;
+  emptyLabel?: string;
   onChange: (value: T | undefined) => void;
 }
 
@@ -25,7 +25,7 @@ function InlineSelectInner<T extends string>({
 
   return (
     <div className={styles.group}>
-      {!value && <span className={styles.emptyLabel}>{emptyLabel}</span>}
+      {!value && emptyLabel && <span className={styles.emptyLabel}>{emptyLabel}</span>}
       {options.map((opt) => {
         const active = value === opt.value;
         return (

@@ -7,6 +7,7 @@ use App\Component\Searcher\Enum\SortDirection;
 use App\Component\Searcher\Loader\SearchDefinitionLoader;
 use App\Component\Searcher\Model\SortInstruction;
 use App\Component\Searcher\Resolver\McpSearchDtoResolver;
+use App\Service\Extraction\ExtractionSearchDefinition;
 use App\Service\Task\TaskSearchDefinition;
 use Mcp\Schema\Request\CallToolRequest;
 use PHPUnit\Framework\TestCase;
@@ -28,9 +29,11 @@ class McpSearchDtoResolverTest extends TestCase
         $container = $this->createStub(ContainerInterface::class);
         $container->method('has')->willReturnMap([
             [TaskSearchDefinition::class, true],
+            [ExtractionSearchDefinition::class, true],
         ]);
         $container->method('get')->willReturnMap([
             [TaskSearchDefinition::class, new TaskSearchDefinition()],
+            [ExtractionSearchDefinition::class, new ExtractionSearchDefinition()],
         ]);
 
         $definitionLoader = new SearchDefinitionLoader($container);
@@ -129,7 +132,7 @@ class McpSearchDtoResolverTest extends TestCase
             ],
         ]);
 
-        $dto = $this->resolver->resolve($request, SearchQuery::class, TaskSearchDefinition::class);
+        $dto = $this->resolver->resolve($request, SearchQuery::class, ExtractionSearchDefinition::class);
 
         $filters = $dto->getFilters();
         $this->assertCount(1, $filters);
@@ -145,7 +148,7 @@ class McpSearchDtoResolverTest extends TestCase
             ],
         ]);
 
-        $dto = $this->resolver->resolve($request, SearchQuery::class, TaskSearchDefinition::class);
+        $dto = $this->resolver->resolve($request, SearchQuery::class, ExtractionSearchDefinition::class);
 
         $filters = $dto->getFilters();
         $this->assertCount(2, $filters);
@@ -195,7 +198,7 @@ class McpSearchDtoResolverTest extends TestCase
         $request = new CallToolRequest('search_tasks', [
             'filter' => [
                 'projectId' => $projectId,
-                'status' => 'in:backlog,in_progress;neq:done',
+                'completed' => false,
             ],
             'sort' => '-id;createdAt',
             'limit' => 25,
@@ -205,7 +208,9 @@ class McpSearchDtoResolverTest extends TestCase
         $dto = $this->resolver->resolve($request, SearchQuery::class, TaskSearchDefinition::class);
 
         $this->assertInstanceOf(SearchQuery::class, $dto);
-        $this->assertCount(3, $dto->getFilters());
+        $this->assertCount(2, $dto->getFilters());
+        $this->assertEquals('completed', $dto->getFilters()[1]->name);
+        $this->assertFalse($dto->getFilters()[1]->value);
         $this->assertCount(2, $dto->getSorting());
         $this->assertEquals(25, $dto->getPagination()->limit);
         $this->assertEquals(50, $dto->getPagination()->offset);

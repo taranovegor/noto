@@ -1,6 +1,5 @@
 import type { AttachmentResponseDto } from '../attachments';
 
-export type TaskStatus = 'backlog' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
 
 export interface TaskResponseDto {
@@ -8,7 +7,7 @@ export interface TaskResponseDto {
   projectId?: string | null;
   code?: string | null;
   name: string;
-  status: TaskStatus;
+  completedAt?: string | null;
   priority?: TaskPriority | null;
   deadline?: string | null;
   note?: string | null;
@@ -20,7 +19,7 @@ export interface TaskResponseDto {
 export interface CreateTaskDto {
   projectId?: string | null;
   name: string;
-  status: TaskStatus;
+  completed?: boolean;
   priority?: TaskPriority | null;
   deadline?: string | null;
   note?: string;
@@ -30,7 +29,7 @@ export interface CreateTaskDto {
 export interface UpdateTaskDto {
   projectId?: string | null;
   name?: string | null;
-  status?: TaskStatus | null;
+  completed?: boolean | null;
   priority?: TaskPriority | null;
   deadline?: string | null;
   note?: string | null;

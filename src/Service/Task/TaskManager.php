@@ -34,7 +34,7 @@ final readonly class TaskManager
             $code = $this->codeGenerator->generate($project);
             $task->setProject($project, $code);
         }
-        $task->status = $dto->status;
+        $task->setCompleted($dto->completed);
         $task->priority = $dto->priority;
         $task->deadline = $dto->deadline;
         $task->note = $dto->note;
@@ -67,8 +67,8 @@ final readonly class TaskManager
             $task->name = $dto->name;
         }
 
-        if (null !== $dto->status) {
-            $task->status = $dto->status;
+        if (null !== $dto->completed) {
+            $task->setCompleted($dto->completed);
         }
 
         if (null !== $dto->priority) {

@@ -10,8 +10,9 @@ use App\Component\Searcher\Model\FilterCondition;
 use App\Component\Searcher\Model\PaginationDetails;
 use App\Component\Searcher\Model\SortInstruction;
 use App\Entity\Task;
-use App\Enum\TaskStatus;
+use App\Enum\TaskPriority;
 use App\Service\Task\TaskSearchDefinition;
+use App\Tests\Fixtures\Searcher\TaskPrioritySearchDefinition;
 use Doctrine\ORM\EntityManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -44,16 +45,16 @@ class DoctrineSearcherTest extends KernelTestCase
      */
     private function searchQuery(array $filters, array $sorting, PaginationDetails $pagination): SearchQuery
     {
-        return new SearchQuery($filters, $sorting, $pagination, TaskSearchDefinition::class);
+        return new SearchQuery($filters, $sorting, $pagination, TaskPrioritySearchDefinition::class);
     }
 
     public function testSearchWithoutFiltersOrSorting(): void
     {
         // Create test tasks
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -68,11 +69,11 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchWithEqualityFilter(): void
     {
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
         $task3 = new Task('Task 3');
-        $task3->status = TaskStatus::Backlog;
+        $task3->priority = TaskPriority::Low;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -80,7 +81,7 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::Eq, 'backlog'),
+            new FilterCondition('priority', FilterOperator::Eq, 'low'),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
@@ -91,11 +92,11 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchWithInFilter(): void
     {
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
         $task3 = new Task('Task 3');
-        $task3->status = TaskStatus::Done;
+        $task3->priority = TaskPriority::High;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -103,7 +104,7 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::In, ['backlog', 'in_progress']),
+            new FilterCondition('priority', FilterOperator::In, ['low', 'medium']),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
@@ -114,11 +115,11 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchWithSorting(): void
     {
         $task1 = new Task('Zebra');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Apple');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
         $task3 = new Task('Banana');
-        $task3->status = TaskStatus::Done;
+        $task3->priority = TaskPriority::High;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -170,7 +171,7 @@ class DoctrineSearcherTest extends KernelTestCase
         // Create 30 tasks
         for ($i = 1; $i <= 30; ++$i) {
             $task = new Task("Task $i");
-            $task->status = TaskStatus::Backlog;
+            $task->priority = TaskPriority::Low;
             $this->em->persist($task);
         }
         $this->em->flush();
@@ -190,7 +191,7 @@ class DoctrineSearcherTest extends KernelTestCase
     {
         for ($i = 1; $i <= 5; ++$i) {
             $task = new Task("Task $i");
-            $task->status = TaskStatus::Backlog;
+            $task->priority = TaskPriority::Low;
             $this->em->persist($task);
         }
         $this->em->flush();
@@ -210,7 +211,7 @@ class DoctrineSearcherTest extends KernelTestCase
         // Create 30 tasks
         for ($i = 1; $i <= 30; ++$i) {
             $task = new Task("Task $i");
-            $task->status = TaskStatus::Backlog;
+            $task->priority = TaskPriority::Low;
             $this->em->persist($task);
         }
         $this->em->flush();
@@ -229,7 +230,7 @@ class DoctrineSearcherTest extends KernelTestCase
         // Create 30 tasks
         for ($i = 1; $i <= 30; ++$i) {
             $task = new Task("Task $i");
-            $task->status = TaskStatus::Backlog;
+            $task->priority = TaskPriority::Low;
             $this->em->persist($task);
         }
         $this->em->flush();
@@ -241,14 +242,12 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->assertNull($result->getPagination());
     }
 
-    public function testSearchWithDoneSortOrdersOpenTasksBeforeDone(): void
+    public function testSearchWithCompletedSortOrdersOpenTasksBeforeCompleted(): void
     {
         $task1 = new Task('Done Task');
-        $task1->status = TaskStatus::Done;
+        $task1->setCompleted(true);
         $task2 = new Task('Backlog Task');
-        $task2->status = TaskStatus::Backlog;
         $task3 = new Task('In Progress Task');
-        $task3->status = TaskStatus::InProgress;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -256,32 +255,28 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->em->flush();
 
         $sorting = [
-            new SortInstruction('done', SortDirection::ASC),
+            new SortInstruction('completed', SortDirection::ASC),
         ];
         $dto = $this->searchQuery([], $sorting, new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
 
         $tasks = $result->getData();
-        $statuses = array_map(fn ($task) => $task->status->value, $tasks);
-
         $this->assertCount(3, $tasks);
-        $this->assertSame('done', $statuses[2]);
-        $this->assertNotContains('done', array_slice($statuses, 0, 2));
+        $this->assertSame('Done Task', $tasks[2]->name);
     }
 
-    public function testSearchWithDoneSortDescendingOrdersDoneTasksFirst(): void
+    public function testSearchWithCompletedSortDescendingOrdersCompletedTasksFirst(): void
     {
         $task1 = new Task('Backlog Task');
-        $task1->status = TaskStatus::Backlog;
         $task2 = new Task('Done Task');
-        $task2->status = TaskStatus::Done;
+        $task2->setCompleted(true);
 
         $this->em->persist($task1);
         $this->em->persist($task2);
         $this->em->flush();
 
         $sorting = [
-            new SortInstruction('done', SortDirection::DESC),
+            new SortInstruction('completed', SortDirection::DESC),
         ];
         $dto = $this->searchQuery([], $sorting, new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
@@ -291,29 +286,27 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->assertEquals('Backlog Task', $tasks[1]->name);
     }
 
-    public function testSearchWithDoneSortAndSecondaryUpdatedAtSort(): void
+    public function testSearchWithCompletedSortAndSecondaryUpdatedAtSort(): void
     {
         $task1 = new Task('Older Open');
-        $task1->status = TaskStatus::Backlog;
         $this->em->persist($task1);
         $this->em->flush();
 
         sleep(1);
 
         $task2 = new Task('Newer Open');
-        $task2->status = TaskStatus::InProgress;
         $this->em->persist($task2);
         $this->em->flush();
 
         sleep(1);
 
         $task3 = new Task('Done Task');
-        $task3->status = TaskStatus::Done;
+        $task3->setCompleted(true);
         $this->em->persist($task3);
         $this->em->flush();
 
         $sorting = [
-            new SortInstruction('done', SortDirection::ASC),
+            new SortInstruction('completed', SortDirection::ASC),
             new SortInstruction('updatedAt', SortDirection::DESC),
         ];
         $dto = $this->searchQuery([], $sorting, new PaginationDetails(20, 0));
@@ -326,29 +319,56 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->assertEquals('Done Task', $tasks[2]->name);
     }
 
+    public function testSearchWithCompletedFilter(): void
+    {
+        $open = new Task('Open Task');
+        $completed = new Task('Completed Task');
+        $completed->setCompleted(true);
+
+        $this->em->persist($open);
+        $this->em->persist($completed);
+        $this->em->flush();
+
+        $openResult = $this->searcher->search(new SearchQuery(
+            [new FilterCondition('completed', FilterOperator::Eq, false)],
+            [],
+            new PaginationDetails(20, 0),
+            TaskSearchDefinition::class,
+        ));
+        $completedResult = $this->searcher->search(new SearchQuery(
+            [new FilterCondition('completed', FilterOperator::Eq, true)],
+            [],
+            new PaginationDetails(20, 0),
+            TaskSearchDefinition::class,
+        ));
+
+        $this->assertSame(['Open Task'], array_map(fn ($task) => $task->name, $openResult->getData()));
+        $this->assertSame(['Completed Task'], array_map(fn ($task) => $task->name, $completedResult->getData()));
+    }
+
     public function testSearchWithFilterAndSorting(): void
     {
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::InProgress;
+        $task1->priority = TaskPriority::Medium;
         $this->em->persist($task1);
         $this->em->flush();
 
         usleep(1000);
 
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::Backlog;
+        $task2->priority = TaskPriority::Low;
         $this->em->persist($task2);
         $this->em->flush();
 
         usleep(1000);
 
         $task3 = new Task('Task 3');
-        $task3->status = TaskStatus::InProgress;
+        $task3->priority = TaskPriority::Medium;
         $this->em->persist($task3);
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::Eq, 'in_progress'),
+            new FilterCondition('priority', FilterOperator::Eq, 'medium'),
         ];
         $sorting = [
             new SortInstruction('id', SortDirection::DESC),
@@ -365,12 +385,12 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchEmptyResult(): void
     {
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $this->em->persist($task1);
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::Eq, 'done'),
+            new FilterCondition('priority', FilterOperator::Eq, 'high'),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
@@ -393,23 +413,23 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchCountsCorrectlyWithFilters(): void
     {
         // Create mixed tasks
-        $statusBacklog = TaskStatus::Backlog;
-        $statusInProgress = TaskStatus::InProgress;
+        $priorityLow = TaskPriority::Low;
+        $priorityMedium = TaskPriority::Medium;
 
         for ($i = 1; $i <= 5; ++$i) {
             $task = new Task("Task $i");
-            $task->status = 0 === $i % 2 ? $statusInProgress : $statusBacklog;
+            $task->priority = 0 === $i % 2 ? $priorityMedium : $priorityLow;
             $this->em->persist($task);
         }
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::Eq, 'in_progress'),
+            new FilterCondition('priority', FilterOperator::Eq, 'medium'),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(2, 0));
         $result = $this->searcher->search($dto);
 
-        // Should have 2 in-progress tasks
+        // Should have 2 medium-priority tasks
         $pagination = $result->getPagination();
         $this->assertEquals(2, $pagination->getTotal());
         $this->assertCount(2, $result->getData());
@@ -418,9 +438,9 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchWithCustomFilterHandler(): void
     {
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -444,11 +464,11 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchWithNotInFilter(): void
     {
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
         $task3 = new Task('Task 3');
-        $task3->status = TaskStatus::Done;
+        $task3->priority = TaskPriority::High;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -456,7 +476,7 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::NotIn, ['backlog', 'done']),
+            new FilterCondition('priority', FilterOperator::NotIn, ['low', 'high']),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
@@ -468,11 +488,11 @@ class DoctrineSearcherTest extends KernelTestCase
     public function testSearchWithLikeFilterOnNameField(): void
     {
         $task1 = new Task('Apple Task');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
         $task2 = new Task('Banana Task');
-        $task2->status = TaskStatus::Backlog;
+        $task2->priority = TaskPriority::Low;
         $task3 = new Task('Cherry Fruit');
-        $task3->status = TaskStatus::Backlog;
+        $task3->priority = TaskPriority::Low;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -496,15 +516,15 @@ class DoctrineSearcherTest extends KernelTestCase
 
     public function testSearchWithDifferentComparison(): void
     {
-        // Test Neq operator - excludes specified status
+        // Test Neq operator - excludes specified priority
         $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
+        $task1->priority = TaskPriority::Low;
 
         $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
+        $task2->priority = TaskPriority::Medium;
 
         $task3 = new Task('Task 3');
-        $task3->status = TaskStatus::Done;
+        $task3->priority = TaskPriority::High;
 
         $this->em->persist($task1);
         $this->em->persist($task2);
@@ -512,7 +532,7 @@ class DoctrineSearcherTest extends KernelTestCase
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::Neq, 'done'),
+            new FilterCondition('priority', FilterOperator::Neq, 'high'),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
@@ -533,20 +553,20 @@ class DoctrineSearcherTest extends KernelTestCase
 
         for ($i = 1; $i <= 5; ++$i) {
             $task = new Task("Task $i");
-            $task->status = TaskStatus::Backlog;
+            $task->priority = TaskPriority::Low;
             $task->setProject($project, "TST-$i");
             $this->em->persist($task);
         }
         $this->em->flush();
 
         $filters = [
-            new FilterCondition('status', FilterOperator::Eq, 'backlog'),
+            new FilterCondition('priority', FilterOperator::Eq, 'low'),
             new FilterCondition('projectId', FilterOperator::Eq, $project->id->toString()),
         ];
         $dto = $this->searchQuery($filters, [], new PaginationDetails(20, 0));
         $result = $this->searcher->search($dto);
 
-        // Should have all 5 backlog tasks in this project
+        // Should have all 5 low-priority tasks in this project
         $this->assertCount(5, $result->getData());
     }
 }

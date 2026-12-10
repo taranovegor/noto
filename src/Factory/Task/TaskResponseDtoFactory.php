@@ -27,7 +27,7 @@ readonly class TaskResponseDtoFactory
             $task->project?->id,
             $task->code,
             $task->name,
-            $task->status,
+            $task->completedAt,
             $task->priority,
             $task->deadline,
             $task->note,

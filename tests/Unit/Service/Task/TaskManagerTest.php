@@ -12,7 +12,6 @@ use App\Entity\Ref;
 use App\Entity\Task;
 use App\Enum\LinkKind;
 use App\Enum\TaskPriority;
-use App\Enum\TaskStatus;
 use App\Exception\EntityNotFoundException;
 use App\Repository\ProjectRepository;
 use App\Repository\TaskRepository;
@@ -54,7 +53,6 @@ class TaskManagerTest extends TestCase
         $dto = new CreateTaskDto(
             projectId: null,
             name: 'Test Task',
-            status: TaskStatus::Backlog,
             priority: TaskPriority::High,
             deadline: null,
             note: 'Test note',
@@ -64,7 +62,7 @@ class TaskManagerTest extends TestCase
             ->method('add')
             ->with($this->callback(function (Task $task) {
                 return 'Test Task' === $task->name
-                    && TaskStatus::Backlog === $task->status
+                    && null === $task->completedAt
                     && TaskPriority::High === $task->priority
                     && 'Test note' === $task->note
                     && null === $task->project
@@ -78,7 +76,7 @@ class TaskManagerTest extends TestCase
 
         $this->assertInstanceOf(Task::class, $task);
         $this->assertEquals('Test Task', $task->name);
-        $this->assertEquals(TaskStatus::Backlog, $task->status);
+        $this->assertFalse($task->isCompleted());
         $this->assertEquals(TaskPriority::High, $task->priority);
         $this->assertEquals('Test note', $task->note);
         $this->assertNull($task->project);
@@ -105,7 +103,7 @@ class TaskManagerTest extends TestCase
         $dto = new CreateTaskDto(
             projectId: $projectId,
             name: 'Test Task',
-            status: TaskStatus::InProgress,
+            completed: true,
             priority: null,
             deadline: null,
             note: '',
@@ -120,7 +118,7 @@ class TaskManagerTest extends TestCase
             ->method('add')
             ->with($this->callback(function (Task $task) use ($project) {
                 return 'Test Task' === $task->name
-                    && TaskStatus::InProgress === $task->status
+                    && null !== $task->completedAt
                     && null === $task->priority
                     && '' === $task->note
                     && $task->project === $project
@@ -175,7 +173,6 @@ class TaskManagerTest extends TestCase
     public function testUpdateTaskPartially(): void
     {
         $task = new Task('Old Name');
-        $task->status = TaskStatus::Backlog;
         $task->priority = TaskPriority::Low;
 
         $flusher = $this->createMock(Flusher::class);
@@ -185,7 +182,6 @@ class TaskManagerTest extends TestCase
             projectId: null,
             name: 'New Name',
             priority: TaskPriority::High,
-            status: null,
             deadline: null,
             note: null,
         );
@@ -194,7 +190,7 @@ class TaskManagerTest extends TestCase
 
         $this->assertEquals('New Name', $task->name);
         $this->assertEquals(TaskPriority::High, $task->priority);
-        $this->assertEquals(TaskStatus::Backlog, $task->status);
+        $this->assertFalse($task->isCompleted());
     }
 
     public function testUpdateTaskChangesAllFields(): void
@@ -209,7 +205,7 @@ class TaskManagerTest extends TestCase
             projectId: null,
             name: 'New Name',
             priority: TaskPriority::Medium,
-            status: TaskStatus::Done,
+            completed: true,
             deadline: $deadline,
             note: 'New note',
         );
@@ -218,9 +214,30 @@ class TaskManagerTest extends TestCase
 
         $this->assertEquals('New Name', $task->name);
         $this->assertEquals(TaskPriority::Medium, $task->priority);
-        $this->assertEquals(TaskStatus::Done, $task->status);
+        $this->assertNotNull($task->completedAt);
         $this->assertEquals($deadline, $task->deadline);
         $this->assertEquals('New note', $task->note);
+    }
+
+    public function testUpdateTaskReopensCompletedTask(): void
+    {
+        $task = new Task('Task');
+        $task->setCompleted(true);
+
+        $this->makeManager()->update($task, new UpdateTaskDto(completed: false));
+
+        $this->assertNull($task->completedAt);
+    }
+
+    public function testUpdateTaskKeepsCompletionTimeWhenCompletedAgain(): void
+    {
+        $task = new Task('Task');
+        $task->setCompleted(true);
+        $completedAt = $task->completedAt;
+
+        $this->makeManager()->update($task, new UpdateTaskDto(completed: true));
+
+        $this->assertSame($completedAt, $task->completedAt);
     }
 
     public function testCreateTaskWithAttachmentsLinksOwnership(): void
@@ -235,7 +252,6 @@ class TaskManagerTest extends TestCase
         $dto = new CreateTaskDto(
             projectId: null,
             name: 'Task with files',
-            status: TaskStatus::Backlog,
             attachments: [$a1, $a2],
         );
 

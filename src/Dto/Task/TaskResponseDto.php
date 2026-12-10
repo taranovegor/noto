@@ -4,7 +4,6 @@ namespace App\Dto\Task;
 
 use App\Dto\Attachment\AttachmentResponseDto;
 use App\Enum\TaskPriority;
-use App\Enum\TaskStatus;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Uid\Uuid;
 
@@ -23,7 +22,7 @@ readonly class TaskResponseDto
         #[Groups(['task:read', 'task:list'])]
         public string $name,
         #[Groups(['task:read', 'task:list'])]
-        public TaskStatus $status,
+        public ?\DateTimeInterface $completedAt,
         #[Groups(['task:read', 'task:list'])]
         public ?TaskPriority $priority,
         #[Groups(['task:read', 'task:list'])]

@@ -8,6 +8,7 @@ use App\Component\Searcher\Enum\SortDirection;
 use App\Component\Searcher\Loader\SearchDefinitionLoader;
 use App\Component\Searcher\Model\SortInstruction;
 use App\Component\Searcher\Resolver\SearchDtoValueResolver;
+use App\Service\Extraction\ExtractionSearchDefinition;
 use App\Service\Stash\StashSearchDefinition;
 use App\Service\Task\TaskSearchDefinition;
 use PHPUnit\Framework\TestCase;
@@ -31,10 +32,12 @@ class SearchDtoValueResolverTest extends TestCase
         $container = $this->createStub(ContainerInterface::class);
         $container->method('has')->willReturnMap([
             [TaskSearchDefinition::class, true],
+            [ExtractionSearchDefinition::class, true],
             [StashSearchDefinition::class, true],
         ]);
         $container->method('get')->willReturnMap([
             [TaskSearchDefinition::class, new TaskSearchDefinition()],
+            [ExtractionSearchDefinition::class, new ExtractionSearchDefinition()],
             [StashSearchDefinition::class, new StashSearchDefinition()],
         ]);
 
@@ -177,7 +180,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveWithMultipleConditionsSameField(): void
     {
         $request = Request::create('/?filter[status]=in:backlog,todo;neq:done');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -192,7 +195,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveKeepsZeroFilterValue(): void
     {
         $request = Request::create('/?filter[status]=0');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -222,7 +225,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveWithCommasSeparatingValues(): void
     {
         $request = Request::create('/?filter[status]=in:backlog,in_progress,done');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -251,7 +254,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveWithNeqOperator(): void
     {
         $request = Request::create('/?filter[status]=neq:done');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -266,7 +269,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveStatusWithEqOperatorExplicit(): void
     {
         $request = Request::create('/?filter[status]=eq:todo');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -297,7 +300,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveIgnoresUnknownOperators(): void
     {
         $request = Request::create('/?filter[status]=unknown_op:value');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -325,7 +328,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveWithEmptyFilterValue(): void
     {
         $request = Request::create('/?filter[status]=');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -338,7 +341,7 @@ class SearchDtoValueResolverTest extends TestCase
 
     public function testResolveStringFalseIsCastToBoolFalse(): void
     {
-        $request = Request::create('/?filter[status]=in:todo');
+        $request = Request::create('/?filter[completed]=false');
         $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
@@ -346,13 +349,13 @@ class SearchDtoValueResolverTest extends TestCase
         $filters = $result[0]->getFilters();
 
         $this->assertCount(1, $filters);
-        $this->assertEquals('status', $filters[0]->name);
-        $this->assertEquals(['todo'], $filters[0]->value);
+        $this->assertEquals('completed', $filters[0]->name);
+        $this->assertFalse($filters[0]->value);
     }
 
     public function testResolveStringTrueIsCastToBoolTrue(): void
     {
-        $request = Request::create('/?filter[status]=neq:done');
+        $request = Request::create('/?filter[completed]=true');
         $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
@@ -360,15 +363,15 @@ class SearchDtoValueResolverTest extends TestCase
         $filters = $result[0]->getFilters();
 
         $this->assertCount(1, $filters);
-        $this->assertEquals('status', $filters[0]->name);
-        $this->assertEquals('done', $filters[0]->value);
+        $this->assertEquals('completed', $filters[0]->name);
+        $this->assertTrue($filters[0]->value);
     }
 
     public function testResolveWithSemicolonSeparatedMultipleOperatorsForSameField(): void
     {
         // Multiple conditions for same field separated by semicolon
         $request = Request::create('/?filter[status]=in:backlog,in_progress;neq:done');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 
@@ -386,7 +389,7 @@ class SearchDtoValueResolverTest extends TestCase
     public function testResolveWithNotInOperator(): void
     {
         $request = Request::create('/?filter[status]=notIn:backlog,done');
-        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(TaskSearchDefinition::class)]);
+        $metadata = new ArgumentMetadata('criteria', SearchQuery::class, false, false, null, false, [new MapSearch(ExtractionSearchDefinition::class)]);
 
         $result = iterator_to_array($this->resolver->resolve($request, $metadata));
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Paperclip } from 'lucide-react';
-import type { TaskResponseDto, TaskStatus, TaskPriority } from '../types';
+import type { TaskResponseDto, TaskPriority } from '../types';
 import {
   useGetTaskQuery,
   useCreateTaskMutation,
@@ -12,7 +12,12 @@ import {
 import { useCreateAttachmentMutation, useConfirmAttachmentUploadMutation } from '../../attachments';
 import type { AttachmentResponseDto } from '../../attachments';
 import { useProjects } from '../../projects/hooks/useProjects';
-import { STATUS_OPTIONS, PRIORITY_OPTIONS, TASK_DRAFT_KEY } from '../constants';
+import {
+  COMPLETE_OPTIONS,
+  COMPLETED_OPTIONS,
+  PRIORITY_OPTIONS,
+  TASK_DRAFT_KEY,
+} from '../constants';
 import { toDateInputValue } from '../../../shared/utils';
 import {
   MarkdownEditor,
@@ -29,7 +34,7 @@ import styles from './TaskPage.module.css';
 
 interface FormState {
   name: string;
-  status: TaskStatus;
+  completed: boolean;
   priority: TaskPriority | undefined;
   deadline: string;
   note: string;
@@ -39,7 +44,7 @@ interface FormState {
 function fromTask(task: TaskResponseDto): FormState {
   return {
     name: task.name,
-    status: task.status,
+    completed: Boolean(task.completedAt),
     priority: task.priority ?? undefined,
     deadline: task.deadline ? toDateInputValue(task.deadline) : '',
     note: task.note ?? '',
@@ -67,7 +72,7 @@ export function TaskPage() {
 
   const [form, setForm] = useState<FormState>({
     name: '',
-    status: 'backlog',
+    completed: false,
     priority: undefined,
     deadline: '',
     note: '',
@@ -120,7 +125,7 @@ export function TaskPage() {
       if (isNew) {
         const created = await createTask({
           name: form.name.trim(),
-          status: form.status,
+          completed: form.completed,
           priority: form.priority || undefined,
           deadline: form.deadline || undefined,
           note: form.note || undefined,
@@ -135,7 +140,7 @@ export function TaskPage() {
           id: taskId,
           body: {
             name: form.name.trim(),
-            status: form.status,
+            completed: form.completed,
             priority: form.priority ?? null,
             deadline: form.deadline || null,
             note: form.note || null,
@@ -276,10 +281,9 @@ export function TaskPage() {
       <div className={styles.metaSection}>
         <MetaRow label="Status">
           <InlineSelect
-            options={STATUS_OPTIONS}
-            value={form.status}
-            emptyLabel="Select status"
-            onChange={(v) => setForm((p) => ({ ...p, status: v ?? 'backlog' }))}
+            options={form.completed ? COMPLETED_OPTIONS : COMPLETE_OPTIONS}
+            value={form.completed ? 'completed' : undefined}
+            onChange={(v) => setForm((p) => ({ ...p, completed: v === 'completed' }))}
           />
         </MetaRow>
 

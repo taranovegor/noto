@@ -1,6 +1,6 @@
 import { api } from '../../../shared/store/api';
 import type { ListResponse } from '../../../shared/types/api';
-import type { TaskResponseDto, CreateTaskDto, UpdateTaskDto, TaskStatus } from '../types';
+import type { TaskResponseDto, CreateTaskDto, UpdateTaskDto } from '../types';
 
 const PAGE_SIZE = 30;
 
@@ -8,7 +8,7 @@ const tasksApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getTasks: builder.infiniteQuery<
       TaskResponseDto[],
-      { search?: string | null; projectId?: string | null; status?: TaskStatus | null } | void,
+      { search?: string | null; projectId?: string | null; completed?: boolean | null } | void,
       number
     >({
       infiniteQueryOptions: {
@@ -20,13 +20,13 @@ const tasksApi = api.injectEndpoints({
       },
       keepUnusedDataFor: 1800,
       query: ({ queryArg = {}, pageParam: offset }) => {
-        const { search, projectId, status } = queryArg;
+        const { search, projectId, completed } = queryArg;
         const filters: string[] = [];
         if (search) filters.push(`filter[query]=${encodeURIComponent(search)}`);
         if (projectId) filters.push(`filter[projectId]=${encodeURIComponent(projectId)}`);
-        if (status) filters.push(`filter[status]=${encodeURIComponent(status)}`);
+        if (completed != null) filters.push(`filter[completed]=${completed}`);
         const filterQs = filters.length ? `&${filters.join('&')}` : '';
-        return `/tasks?limit=${PAGE_SIZE}&offset=${offset}&sort=done;-updatedAt${filterQs}`;
+        return `/tasks?limit=${PAGE_SIZE}&offset=${offset}&sort=completed;-updatedAt${filterQs}`;
       },
       transformResponse: (res: ListResponse<TaskResponseDto>) => res.data,
       providesTags: ['Tasks'],
@@ -51,7 +51,13 @@ const tasksApi = api.injectEndpoints({
             for (const page of draft.pages) {
               const task = page.find((t) => t.id === id);
               if (task) {
-                Object.assign(task, body);
+                const { completed, ...fields } = body;
+                Object.assign(task, fields);
+                if (completed != null) {
+                  task.completedAt = completed
+                    ? (task.completedAt ?? new Date().toISOString())
+                    : null;
+                }
                 return;
               }
             }

@@ -154,3 +154,8 @@ services:
             $cookieName: '%env(OAUTH_ACCESS_TOKEN_COOKIE)%'
 
     Scottlaurent\FSRS\Manager: ~
+
+when@test:
+    services:
+        App\Tests\Fixtures\Searcher\TaskPrioritySearchDefinition:
+            autoconfigure: true

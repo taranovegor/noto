@@ -6,9 +6,8 @@ use App\Component\Searcher\Context\DoctrineSortContext;
 use App\Component\Searcher\Context\SortContextInterface;
 use App\Component\Searcher\Definition\SortHandlerInterface;
 use App\Component\Searcher\Enum\SortDirection;
-use App\Enum\TaskStatus;
 
-final readonly class TaskDoneSortHandler implements SortHandlerInterface
+final readonly class TaskCompletedSortHandler implements SortHandlerInterface
 {
     public function __invoke(SortContextInterface $context, SortDirection $direction): void
     {
@@ -16,10 +15,8 @@ final readonly class TaskDoneSortHandler implements SortHandlerInterface
             throw new \InvalidArgumentException(sprintf('Sort context must be %s.', DoctrineSortContext::class));
         }
 
-        $rootAlias = $context->getRootAlias();
-
         $context->addOrderBy(
-            sprintf("CASE %s.status WHEN '%s' THEN 1 ELSE 0 END", $rootAlias, TaskStatus::Done->value),
+            sprintf('CASE WHEN %s.completedAt IS NULL THEN 0 ELSE 1 END', $context->getRootAlias()),
             strtoupper($direction->value),
         );
     }

@@ -8,7 +8,6 @@ use App\Entity\Project;
 use App\Entity\Task;
 use App\Enum\LinkKind;
 use App\Enum\TaskPriority;
-use App\Enum\TaskStatus;
 use App\Factory\Attachment\AttachmentResponseDtoFactory;
 use App\Factory\Task\TaskResponseDtoFactory;
 use App\Service\Link\LinkResolver;
@@ -28,7 +27,7 @@ class TaskResponseDtoFactoryTest extends TestCase
     public function testCreateConvertsTaskToDto(): void
     {
         $task = new Task('Test Task');
-        $task->status = TaskStatus::InProgress;
+        $task->setCompleted(true);
         $task->priority = TaskPriority::High;
         $task->note = 'Test note';
 
@@ -37,7 +36,7 @@ class TaskResponseDtoFactoryTest extends TestCase
         $this->assertInstanceOf(TaskResponseDto::class, $dto);
         $this->assertEquals($task->id, $dto->id);
         $this->assertEquals('Test Task', $dto->name);
-        $this->assertEquals(TaskStatus::InProgress, $dto->status);
+        $this->assertEquals($task->completedAt, $dto->completedAt);
         $this->assertEquals(TaskPriority::High, $dto->priority);
         $this->assertEquals('Test note', $dto->note);
         $this->assertNull($dto->projectId);
@@ -52,7 +51,6 @@ class TaskResponseDtoFactoryTest extends TestCase
         $task = new Task('Task with Project');
         $task->note = '';
         $task->setProject($project, 'TST-1');
-        $task->status = TaskStatus::Done;
 
         $dto = $this->factory->create($task);
 
@@ -66,7 +64,6 @@ class TaskResponseDtoFactoryTest extends TestCase
         $deadline = new \DateTimeImmutable('2025-12-31');
         $task->deadline = $deadline;
         $task->note = '';
-        $task->status = TaskStatus::Backlog;
         $task->priority = TaskPriority::Medium;
 
         $dto = $this->factory->create($task);
@@ -78,7 +75,6 @@ class TaskResponseDtoFactoryTest extends TestCase
     {
         $task = new Task('Task');
         $task->note = '';
-        $task->status = TaskStatus::Backlog;
 
         $dto = $this->factory->create($task);
 
@@ -91,7 +87,6 @@ class TaskResponseDtoFactoryTest extends TestCase
         $attachment = new Attachment();
         $task = new Task('Task with attachment');
         $task->note = '';
-        $task->status = TaskStatus::Backlog;
 
         $linkResolver = $this->createMock(LinkResolver::class);
         $linkResolver->expects($this->once())

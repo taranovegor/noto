@@ -59,10 +59,10 @@ class TaskTool extends AbstractTool
                     'format' => 'uuid',
                     'example' => '019d87b4-ae7b-7e2a-a0a3-3774fab76a3e',
                 ],
-                'status' => [
-                    'type' => ['string', 'null'],
-                    'description' => 'Filter by status using operators. Examples: "in:backlog,in_progress", "neq:done"',
-                    'example' => 'in:backlog,in_progress',
+                'completed' => [
+                    'type' => ['boolean', 'null'],
+                    'description' => 'Filter by completion: false for open tasks, true for completed ones.',
+                    'example' => false,
                 ],
             ],
         ],
@@ -141,11 +141,10 @@ class TaskTool extends AbstractTool
             'maxLength' => 255,
             'example' => 'Implement user authentication',
         ],
-        'status' => [
-            'type' => ['string', 'null'],
-            'description' => 'Task status. Allowed values: backlog, in_progress, done',
-            'enum' => ['backlog', 'in_progress', 'done'],
-            'example' => 'backlog',
+        'completed' => [
+            'type' => ['boolean', 'null'],
+            'description' => 'Create the task as completed. The server sets the completion time. Default: false.',
+            'example' => false,
         ],
         'priority' => [
             'type' => ['string', 'null'],
@@ -164,7 +163,7 @@ class TaskTool extends AbstractTool
             'description' => 'Task notes, description, or additional context',
             'example' => 'OAuth2 with JWT tokens',
         ],
-    ], required: ['name', 'status'])]
+    ], required: ['name'])]
     public function create(RequestContext $context): CallToolResult
     {
         return $this->handle($context, function (CreateTaskDto $dto): object {
@@ -202,11 +201,10 @@ class TaskTool extends AbstractTool
             'maxLength' => 255,
             'example' => 'Review authentication implementation',
         ],
-        'status' => [
-            'type' => ['string', 'null'],
-            'description' => 'New status. Allowed values: backlog, in_progress, done. Omit to keep the current value.',
-            'enum' => ['backlog', 'in_progress', 'done'],
-            'example' => 'in_progress',
+        'completed' => [
+            'type' => ['boolean', 'null'],
+            'description' => 'true marks the task completed, the server sets the completion time; false reopens it. Omit to keep the current value.',
+            'example' => true,
         ],
         'priority' => [
             'type' => ['string', 'null'],

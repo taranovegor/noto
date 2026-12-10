@@ -1,8 +1,2 @@
-export type {
-  TaskStatus,
-  TaskPriority,
-  TaskResponseDto,
-  CreateTaskDto,
-  UpdateTaskDto,
-} from './types';
-export { STATUS_OPTIONS, PRIORITY_OPTIONS } from './constants';
+export type { TaskPriority, TaskResponseDto, CreateTaskDto, UpdateTaskDto } from './types';
+export { PRIORITY_OPTIONS } from './constants';

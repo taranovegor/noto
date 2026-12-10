@@ -54,7 +54,7 @@ src/
 │   └── Project/        # CreateProjectDto, ProjectResponseDto
 ├── Entity/             # Ref, Link, Task, Project, Note, Notebook, Memo, Stash,
 │                       #   Attachment, Extraction, Flashcard, ... (flat)
-├── Enum/               # TaskStatus, TaskPriority, RefType, LinkKind, ...
+├── Enum/               # TaskPriority, RefType, LinkKind, ...
 ├── EventListener/      # Doctrine lifecycle hooks (timestamps, etc.)
 ├── Repository/         # One repository per entity (flat)
 └── Service/
@@ -69,7 +69,7 @@ src/
 ### Naming Conventions
 
 - Entities: singular nouns (`Task`, `Project`, `Ref`)
-- Enums: `{Entity}{Field}` pattern (`TaskStatus`, `TaskPriority`, `RefType`)
+- Enums: `{Entity}{Field}` pattern (`TaskPriority`, `RefType`)
 - Services: `{Entity}Manager` for CRUD logic, specific names for specific jobs (`TaskCodeGenerator`)
 - DTOs: `{Action}{Entity}Dto` for input (`CreateTaskDto`), `{Entity}ResponseDto` for output
 - Controllers: `{Entity}Controller`
@@ -86,7 +86,7 @@ src/
 
 ### Key Entities
 
-- **`Task`** — work item with `status` (`TaskStatus`), `priority` (`TaskPriority`), deadline, note. Belongs to `Project`. Has human-readable code like `PRJ-42`.
+- **`Task`** — work item with `completedAt` (null while open, set by the server), `priority` (`TaskPriority`), deadline, note. Belongs to `Project`. Has human-readable code like `PRJ-42`.
 - **`Project`** — container for tasks. Has unique 3-char `prefix` and `taskCounter` for code generation.
 - **`Ref`** — registry entry for polymorphic relationships. Stores `id` + `RefType`;
   shares its UUID with the owning entity (`Ref.id === Entity.id`).
@@ -105,7 +105,6 @@ entity by type; `Service/Link/LinkResolver` resolves linked entities.
 
 ### Enums
 
-- `TaskStatus`: backlog, in_progress, done
 - `TaskPriority`: low, medium, high
 - `RefType`: attachment, extraction, flashcard, memo, note, notebook, project,
   stash, task, user
@@ -127,7 +126,7 @@ List endpoints support **filtering**, **sorting**, and **pagination** via query 
 ### Quick Example
 
 ```
-GET /api/tasks?filter[status]=in:backlog,in_progress&sort=-id&limit=20&offset=0
+GET /api/tasks?filter[completed]=false&sort=-id&limit=20&offset=0
 ```
 
 ### Parameters
@@ -136,7 +135,7 @@ GET /api/tasks?filter[status]=in:backlog,in_progress&sort=-id&limit=20&offset=0
 |----------------|-------------------------------|----------------------|---------------------------------------------------------------------|
 | **Pagination** | `limit=N&offset=N`            | `limit=20, offset=0` | `limit=10&offset=5`                                                 |
 | **Sorting**    | `sort=field` or `sort=-field` | (none)               | `sort=-priority;deadline` (DESC by priority, then ASC by deadline)  |
-| **Filtering**  | `filter[field]=op:value`      | (none)               | `filter[status]=in:todo,done&filter[deadline]=gte:2025-01-01`       |
+| **Filtering**  | `filter[field]=op:value`      | (none)               | `filter[status]=in:pending,done&filter[createdAt]=gte:2025-01-01`  |
 
 ### Operators & Syntax
 
@@ -144,7 +143,7 @@ GET /api/tasks?filter[status]=in:backlog,in_progress&sort=-id&limit=20&offset=0
 - `in:value1,value2` — matches one of values (comma-separated)
 - `not_in:value1,value2` — excludes values (comma-separated)
 - `gte:`, `lte:`, `gt:`, `lt:`, `neq:` — comparisons
-- Multiple conditions for same field: `filter[status]=in:todo,backlog;neq:done` (semicolon-separated)
+- Multiple conditions for same field: `filter[status]=in:pending,processing;neq:failed` (semicolon-separated)
 - Multiple sort fields: `sort=-priority;deadline` (semicolon-separated)
 
 See `src/Component/Searcher/Enum/FilterOperator.php` for all supported operators.
@@ -201,7 +200,7 @@ a feature**. These rules override default instincts:
   never a JSON blob (lost updates, no FKs, no cheap queries).
 - **Statuses are homonyms, not one concept.** Classify before coding:
   machine work phase → `JobLifecycleTrait` (pending/processing/done/failed + timestamps
-  + error, guards in methods); user-facing label (TaskStatus) → plain enum, zero
+  + error, guards in methods); user-facing label (TaskPriority) → plain enum, zero
   transition logic; algorithm-owned state (FSRS) → lives inside its service;
   milestone progress (opened/completed/read) → nullable timestamps, not an enum.
   No universal state machine; no symfony/workflow.

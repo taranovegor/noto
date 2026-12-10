@@ -26,7 +26,7 @@ class TaskResource extends AbstractResource
     #[McpResourceTemplate(
         uriTemplate: 'task://{taskId}',
         name: 'task',
-        description: 'Single task by UUID. Contains: id, name, status, priority, deadline, code (auto-generated if assigned to project, e.g. PRJ-42), projectId, note, createdAt, updatedAt. Get all tasks with search_tasks tool or a specific task if you have its UUID.',
+        description: 'Single task by UUID. Contains: id, name, completedAt (null while the task is open), priority, deadline, code (auto-generated if assigned to project, e.g. PRJ-42), projectId, note, createdAt, updatedAt. Get all tasks with search_tasks tool or a specific task if you have its UUID.',
         mimeType: 'application/json',
     )]
     public function get(string $taskId): TextResourceContents

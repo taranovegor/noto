@@ -4,7 +4,6 @@ namespace App\Tests\Unit\Dto;
 
 use App\Dto\Task\CreateTaskDto;
 use App\Enum\TaskPriority;
-use App\Enum\TaskStatus;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -18,7 +17,7 @@ class CreateTaskDtoTest extends TestCase
         $dto = new CreateTaskDto(
             projectId: $projectId,
             name: 'Test Task',
-            status: TaskStatus::InProgress,
+            completed: true,
             priority: TaskPriority::High,
             deadline: $deadline,
             note: 'Test note',
@@ -26,7 +25,7 @@ class CreateTaskDtoTest extends TestCase
 
         $this->assertEquals($projectId, $dto->projectId);
         $this->assertEquals('Test Task', $dto->name);
-        $this->assertEquals(TaskStatus::InProgress, $dto->status);
+        $this->assertTrue($dto->completed);
         $this->assertEquals(TaskPriority::High, $dto->priority);
         $this->assertEquals($deadline, $dto->deadline);
         $this->assertEquals('Test note', $dto->note);
@@ -37,12 +36,11 @@ class CreateTaskDtoTest extends TestCase
         $dto = new CreateTaskDto(
             projectId: null,
             name: 'Simple Task',
-            status: TaskStatus::Backlog,
         );
 
         $this->assertNull($dto->projectId);
         $this->assertEquals('Simple Task', $dto->name);
-        $this->assertEquals(TaskStatus::Backlog, $dto->status);
+        $this->assertFalse($dto->completed);
         $this->assertNull($dto->priority);
         $this->assertNull($dto->deadline);
         $this->assertEquals('', $dto->note);
@@ -53,7 +51,6 @@ class CreateTaskDtoTest extends TestCase
         $dto = new CreateTaskDto(
             projectId: null,
             name: 'Task',
-            status: TaskStatus::Backlog,
         );
 
         $this->expectException(\Error::class);

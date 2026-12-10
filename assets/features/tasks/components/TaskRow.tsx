@@ -10,7 +10,7 @@ interface TaskRowProps {
 }
 
 export function TaskRow({ task, last = false, onClick }: TaskRowProps) {
-  const done = task.status === 'done';
+  const done = Boolean(task.completedAt);
   const meta = [task.code, task.deadline ? formatDateShort(task.deadline) : null]
     .filter(Boolean)
     .join(' · ');

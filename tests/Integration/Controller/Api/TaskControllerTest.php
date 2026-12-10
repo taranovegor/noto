@@ -5,7 +5,6 @@ namespace App\Tests\Integration\Controller\Api;
 use App\Entity\Project;
 use App\Entity\Task;
 use App\Enum\TaskPriority;
-use App\Enum\TaskStatus;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
@@ -20,7 +19,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $data = [
             'projectId' => null,
             'name' => 'New Task',
-            'status' => 'backlog',
             'priority' => 'high',
             'deadline' => null,
             'note' => 'Test note',
@@ -32,7 +30,7 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $response = json_decode($client->getResponse()->getContent(), true);
 
         $this->assertEquals('New Task', $response['name']);
-        $this->assertEquals('backlog', $response['status']);
+        $this->assertNull($response['completedAt']);
         $this->assertEquals('high', $response['priority']);
         $this->assertEquals('Test note', $response['note']);
         $this->assertNull($response['projectId']);
@@ -46,7 +44,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $data = [
             'projectId' => null,
             'name' => '',  // Invalid: empty name
-            'status' => 'backlog',
             'priority' => null,
             'deadline' => null,
             'note' => '',
@@ -69,7 +66,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $data = [
             'projectId' => Uuid::v7()->toRfc4122(),  // Non-existent project
             'name' => 'Task with invalid project',
-            'status' => 'backlog',
             'priority' => 'high',
             'deadline' => null,
             'note' => 'Test',
@@ -95,7 +91,7 @@ class TaskControllerTest extends AuthenticatedApiTestCase
 
         // Create a test task
         $task = new Task('Get Test Task');
-        $task->status = TaskStatus::InProgress;
+        $task->setCompleted(true);
         $task->priority = TaskPriority::Medium;
         $em->persist($task);
         $em->flush();
@@ -107,7 +103,7 @@ class TaskControllerTest extends AuthenticatedApiTestCase
 
         $this->assertEquals($task->id->toRfc4122(), $response['id']);
         $this->assertEquals('Get Test Task', $response['name']);
-        $this->assertEquals('in_progress', $response['status']);
+        $this->assertNotNull($response['completedAt']);
         $this->assertEquals('medium', $response['priority']);
     }
 
@@ -138,7 +134,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $em = self::getContainer()->get('doctrine.orm.entity_manager');
 
         $task = new Task('Update Test Task');
-        $task->status = TaskStatus::Backlog;
         $task->priority = TaskPriority::Low;
         $em->persist($task);
         $em->flush();
@@ -150,7 +145,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $data = [
             'projectId' => $project->id->toRfc4122(),
             'name' => 'Updated Name',
-            'status' => null,
             'priority' => 'high',
             'deadline' => null,
             'note' => null,
@@ -163,7 +157,62 @@ class TaskControllerTest extends AuthenticatedApiTestCase
 
         $this->assertEquals('Updated Name', $response['name']);
         $this->assertEquals('high', $response['priority']);
-        $this->assertEquals('backlog', $response['status']);  // Should remain unchanged
+        $this->assertNull($response['completedAt']);  // Should remain unchanged
+    }
+
+    public function testCreateCompletedTaskSetsCompletionTime(): void
+    {
+        $client = $this->getAuthenticatedClient();
+
+        $client->request('POST', '/api/tasks', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'projectId' => null,
+            'name' => 'Already done',
+            'completed' => true,
+        ]));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $response = json_decode($client->getResponse()->getContent(), true);
+
+        $this->assertNotNull($response['completedAt']);
+    }
+
+    public function testUpdateTaskCompletesAndReopens(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $task = new Task('Toggle Task');
+        $em->persist($task);
+        $em->flush();
+
+        $url = '/api/tasks/'.$task->id->toRfc4122();
+
+        $client->request('PATCH', $url, [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['completed' => true]));
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertNotNull($response['completedAt']);
+
+        $client->request('PATCH', $url, [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['completed' => false]));
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertNull($response['completedAt']);
+    }
+
+    public function testUpdateTaskIgnoresCompletedAtFromClient(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $task = new Task('Open Task');
+        $em->persist($task);
+        $em->flush();
+
+        $client->request('PATCH', '/api/tasks/'.$task->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
+            'completedAt' => '2020-01-01T00:00:00+00:00',
+        ]));
+
+        $em->clear();
+        $this->assertNull($em->find(Task::class, $task->id)->completedAt);
     }
 
     public function testUpdateNonExistentTask(): void
@@ -180,7 +229,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $data = [
             'projectId' => $project->id->toRfc4122(),
             'name' => 'Should not create',
-            'status' => null,
             'priority' => null,
             'deadline' => null,
             'note' => null,
@@ -203,7 +251,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $data = [
             'projectId' => Uuid::v7()->toRfc4122(),  // Non-existent project
             'name' => null,
-            'status' => null,
             'priority' => null,
             'deadline' => null,
             'note' => null,
@@ -243,55 +290,63 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $this->assertCount(2, $response['data']);
     }
 
-    public function testListTasksWithStatusFilter(): void
+    public function testListTasksWithCompletedFilter(): void
     {
         $client = $this->getAuthenticatedClient();
         $em = self::getContainer()->get('doctrine.orm.entity_manager');
 
-        $task1 = new Task('Active Task');
-        $task1->status = TaskStatus::InProgress;
-        $task2 = new Task('Done Task');
-        $task2->status = TaskStatus::Done;
-        $task3 = new Task('Active Task 2');
-        $task3->status = TaskStatus::InProgress;
+        $task1 = new Task('Open Task');
+        $task2 = new Task('Completed Task');
+        $task2->setCompleted(true);
+        $task3 = new Task('Open Task 2');
 
         $em->persist($task1);
         $em->persist($task2);
         $em->persist($task3);
         $em->flush();
 
-        $client->request('GET', '/api/tasks?filter[status]=in_progress');
+        $client->request('GET', '/api/tasks?filter[completed]=false&sort=id');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
 
         $this->assertCount(2, $response['data']);
-        $this->assertEquals('Active Task', $response['data'][0]['name']);
+        $this->assertEquals('Open Task', $response['data'][0]['name']);
+
+        $client->request('GET', '/api/tasks?filter[completed]=true');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $response = json_decode($client->getResponse()->getContent(), true);
+
+        $this->assertCount(1, $response['data']);
+        $this->assertEquals('Completed Task', $response['data'][0]['name']);
     }
 
-    public function testListTasksWithMultipleStatusFilters(): void
+    public function testListTasksRejectsNonBooleanCompletedFilter(): void
+    {
+        $client = $this->getAuthenticatedClient();
+
+        $client->request('GET', '/api/tasks?filter[completed]=maybe');
+
+        $this->assertTrue($client->getResponse()->isClientError());
+    }
+
+    public function testListTasksIgnoresRemovedStatusFilter(): void
     {
         $client = $this->getAuthenticatedClient();
         $em = self::getContainer()->get('doctrine.orm.entity_manager');
 
-        $task1 = new Task('Task 1');
-        $task1->status = TaskStatus::Backlog;
-        $task2 = new Task('Task 2');
-        $task2->status = TaskStatus::InProgress;
-        $task3 = new Task('Task 3');
-        $task3->status = TaskStatus::Done;
-
-        $em->persist($task1);
-        $em->persist($task2);
-        $em->persist($task3);
+        $task = new Task('Task');
+        $task->setCompleted(true);
+        $em->persist($task);
         $em->flush();
 
-        $client->request('GET', '/api/tasks?filter[status]=in:backlog,in_progress');
+        $client->request('GET', '/api/tasks?filter[status]=backlog');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
 
-        $this->assertCount(2, $response['data']);
+        $this->assertCount(1, $response['data']);
     }
 
     public function testListTasksWithSorting(): void
@@ -388,18 +443,16 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $em = self::getContainer()->get('doctrine.orm.entity_manager');
 
         $task1 = new Task('Task A');
-        $task1->status = TaskStatus::InProgress;
         $task2 = new Task('Task B');
-        $task2->status = TaskStatus::Backlog;
+        $task2->setCompleted(true);
         $task3 = new Task('Task C');
-        $task3->status = TaskStatus::InProgress;
 
         $em->persist($task1);
         $em->persist($task2);
         $em->persist($task3);
         $em->flush();
 
-        $client->request('GET', '/api/tasks?filter[status]=in_progress&sort=-id');
+        $client->request('GET', '/api/tasks?filter[completed]=false&sort=-id');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
@@ -415,7 +468,6 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $em = self::getContainer()->get('doctrine.orm.entity_manager');
 
         $task = new Task('Test Task');
-        $task->status = TaskStatus::InProgress;
         $task->priority = TaskPriority::High;
         $em->persist($task);
         $em->flush();
@@ -429,7 +481,8 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $this->assertIsArray($response['pagination']);
         $this->assertArrayHasKey('id', $response['data'][0]);
         $this->assertArrayHasKey('name', $response['data'][0]);
-        $this->assertArrayHasKey('status', $response['data'][0]);
+        $this->assertArrayHasKey('completedAt', $response['data'][0]);
+        $this->assertArrayNotHasKey('status', $response['data'][0]);
         $this->assertArrayHasKey('total', $response['pagination']);
         $this->assertArrayHasKey('limit', $response['pagination']);
         $this->assertArrayHasKey('offset', $response['pagination']);
@@ -446,15 +499,14 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $em->persist($task2);
         $em->flush();
 
-        // Try to filter by unknown field (should be ignored) with valid status
-        $client->request('GET', '/api/tasks?filter[unknown_field]=value&filter[status]=backlog');
+        // Try to filter by unknown field (should be ignored) with a valid completed filter
+        $client->request('GET', '/api/tasks?filter[unknown_field]=value&filter[completed]=false');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
 
-        // Should return all tasks because unknown filter is ignored
-        // and status filter is processed
-        $this->assertIsArray($response['data']);
+        // Unknown filter is ignored, completed filter keeps both open tasks
+        $this->assertCount(2, $response['data']);
     }
 
     public function testListTasksWithEmptyFilterValue(): void
@@ -466,7 +518,7 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         $em->persist($task);
         $em->flush();
 
-        $client->request('GET', '/api/tasks?filter[status]=');
+        $client->request('GET', '/api/tasks?filter[completed]=');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);

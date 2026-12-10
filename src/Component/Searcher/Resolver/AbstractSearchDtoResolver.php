@@ -216,6 +216,10 @@ abstract class AbstractSearchDtoResolver
                 continue;
             }
 
+            if (is_bool($filterValue)) {
+                $filterValue = $filterValue ? 'true' : 'false';
+            }
+
             if (!is_string($filterValue) || '' === $filterValue) {
                 continue;
             }

@@ -5,7 +5,8 @@ namespace App\Tests\Unit\Service\Task;
 use App\Component\Searcher\Configurator\SearchConfigurator;
 use App\Component\Searcher\Enum\FilterOperator;
 use App\Entity\Task;
-use App\Service\Task\TaskDoneSortHandler;
+use App\Service\Task\TaskCompletedFilterHandler;
+use App\Service\Task\TaskCompletedSortHandler;
 use App\Service\Task\TaskSearchDefinition;
 use PHPUnit\Framework\TestCase;
 
@@ -23,27 +24,24 @@ class TaskSearchDefinitionTest extends TestCase
         $this->assertEquals(Task::class, $this->definition->getEntityClass());
     }
 
-    public function testConfigureAddsStatusFilter(): void
+    public function testConfigureAddsCompletedFilterWithHandler(): void
     {
         $configurator = new SearchConfigurator();
         $this->definition->configure($configurator);
 
-        $this->assertTrue($configurator->isFilterAllowed('status'));
-        $definition = $configurator->getFilterDefinition('status');
+        $this->assertTrue($configurator->isFilterAllowed('completed'));
+        $definition = $configurator->getFilterDefinition('completed');
         $this->assertNotNull($definition);
+        $this->assertSame([FilterOperator::Eq], $definition->getOperators());
+        $this->assertSame(TaskCompletedFilterHandler::class, $definition->getHandler());
     }
 
-    public function testConfigureAllowsStatusFilterWithEqAndInOperators(): void
+    public function testConfigureDisallowsStatusFilter(): void
     {
         $configurator = new SearchConfigurator();
         $this->definition->configure($configurator);
 
-        $filterDef = $configurator->getFilterDefinition('status');
-        $operators = $filterDef->getOperators();
-
-        $this->assertCount(2, $operators);
-        $this->assertContains(FilterOperator::Eq, $operators);
-        $this->assertContains(FilterOperator::In, $operators);
+        $this->assertFalse($configurator->isFilterAllowed('status'));
     }
 
     public function testConfigureAddsSortableCreatedAtField(): void
@@ -64,15 +62,15 @@ class TaskSearchDefinitionTest extends TestCase
         $this->assertTrue($configurator->isSortAllowed('id'));
     }
 
-    public function testConfigureAddsSortableDoneFieldWithHandler(): void
+    public function testConfigureAddsSortableCompletedFieldWithHandler(): void
     {
         $configurator = new SearchConfigurator();
         $this->definition->configure($configurator);
 
-        $this->assertTrue($configurator->isSortAllowed('done'));
-        $definition = $configurator->getSortDefinition('done');
+        $this->assertTrue($configurator->isSortAllowed('completed'));
+        $definition = $configurator->getSortDefinition('completed');
         $this->assertNotNull($definition);
-        $this->assertSame(TaskDoneSortHandler::class, $definition->getHandler());
+        $this->assertSame(TaskCompletedSortHandler::class, $definition->getHandler());
     }
 
     public function testConfigureDisallowsUnknownFilters(): void
@@ -103,7 +101,7 @@ class TaskSearchDefinitionTest extends TestCase
         $this->definition->configure($configurator1);
         $this->definition->configure($configurator2);
 
-        $this->assertTrue($configurator1->isFilterAllowed('status'));
-        $this->assertTrue($configurator2->isFilterAllowed('status'));
+        $this->assertTrue($configurator1->isFilterAllowed('completed'));
+        $this->assertTrue($configurator2->isFilterAllowed('completed'));
     }
 }

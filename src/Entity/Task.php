@@ -8,7 +8,6 @@ use App\Contract\LinkSourceInterface;
 use App\Contract\VersionableInterface;
 use App\Enum\RefType;
 use App\Enum\TaskPriority;
-use App\Enum\TaskStatus;
 use App\Service\Task\TaskCodeGenerator;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -33,8 +32,8 @@ class Task implements ReferenceableInterface, HasUpdatedAtInterface, Versionable
     #[ORM\Column(length: 255)]
     public string $name;
 
-    #[ORM\Column(length: 20, enumType: TaskStatus::class)]
-    public TaskStatus $status;
+    #[ORM\Column(nullable: true)]
+    public private(set) ?\DateTimeImmutable $completedAt = null;
 
     #[ORM\Column(length: 20, nullable: true, enumType: TaskPriority::class)]
     public ?TaskPriority $priority = null;
@@ -49,9 +48,27 @@ class Task implements ReferenceableInterface, HasUpdatedAtInterface, Versionable
     {
         $this->initRef();
         $this->name = $name;
-        $this->status = TaskStatus::Backlog;
         $this->createdAt = new \DateTimeImmutable();
         $this->touchUpdatedAt();
+    }
+
+    public function isCompleted(): bool
+    {
+        return null !== $this->completedAt;
+    }
+
+    /**
+     * Completing an already completed task keeps its original completion time.
+     */
+    public function setCompleted(bool $completed): void
+    {
+        if (!$completed) {
+            $this->completedAt = null;
+
+            return;
+        }
+
+        $this->completedAt ??= new \DateTimeImmutable();
     }
 
     public static function getRefType(): RefType
