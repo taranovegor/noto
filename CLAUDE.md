@@ -168,6 +168,7 @@ The project includes an MCP server exposing task and project management capabili
 
 - **Resources** — read-only access to projects and tasks (e.g., `project://`, `task://{id}`)
 - **Tools** — create, update, and search tasks/projects with filtering and pagination
+- **Text edits** — update tools take `edits`: fragment replacements in long text fields, marked with `#[EditableText]` on the update DTO. A full replacement of such a field requires the `version` the agent read; a stale version is refused with the current record.
 
 All resources and tools are fully documented with examples and parameter details. Configuration is in `config/packages/mcp.yaml`.
 

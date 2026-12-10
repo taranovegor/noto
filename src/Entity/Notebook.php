@@ -5,6 +5,7 @@ namespace App\Entity;
 use App\Component\Ai\Store\Attribute\Indexable;
 use App\Contract\HasExtractionInstructions;
 use App\Contract\HasUpdatedAtInterface;
+use App\Contract\VersionableInterface;
 use App\Enum\RefType;
 use App\Repository\NotebookRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -13,11 +14,12 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'notebooks')]
 #[ORM\HasLifecycleCallbacks]
 #[Indexable('id', fields: ['title', 'description'])]
-class Notebook implements ReferenceableInterface, HasUpdatedAtInterface, HasExtractionInstructions
+class Notebook implements ReferenceableInterface, HasUpdatedAtInterface, VersionableInterface, HasExtractionInstructions
 {
     use ReferenceableTrait;
     use HasCreatedAtTrait;
     use HasUpdatedAtTrait;
+    use HasVersionTrait;
 
     #[ORM\Column(type: 'string')]
     public string $title;

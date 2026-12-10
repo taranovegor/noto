@@ -5,6 +5,7 @@ namespace App\Entity;
 use App\Component\Ai\Store\Attribute\Indexable;
 use App\Contract\HasUpdatedAtInterface;
 use App\Contract\LinkSourceInterface;
+use App\Contract\VersionableInterface;
 use App\Enum\RefType;
 use App\Repository\NoteRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -13,11 +14,12 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'notes')]
 #[ORM\HasLifecycleCallbacks]
 #[Indexable('id', fields: ['title', 'content'])]
-class Note implements ReferenceableInterface, HasUpdatedAtInterface, LinkSourceInterface
+class Note implements ReferenceableInterface, HasUpdatedAtInterface, VersionableInterface, LinkSourceInterface
 {
     use ReferenceableTrait;
     use HasCreatedAtTrait;
     use HasUpdatedAtTrait;
+    use HasVersionTrait;
 
     #[ORM\ManyToOne(targetEntity: Notebook::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]

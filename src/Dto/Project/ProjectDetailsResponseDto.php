@@ -20,8 +20,9 @@ readonly class ProjectDetailsResponseDto extends ProjectResponseDto
         array $aliases,
         array $remotes,
         \DateTimeImmutable $createdAt,
+        int $version,
         public ?string $instructions,
     ) {
-        parent::__construct($id, $name, $prefix, $aliases, $remotes, $createdAt);
+        parent::__construct($id, $name, $prefix, $aliases, $remotes, $createdAt, $version);
     }
 }

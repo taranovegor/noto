@@ -13,6 +13,7 @@ use App\Service\Link\LinkerInterface;
 use App\Service\Project\ProjectManager;
 use App\Service\Task\TaskCodeGenerator;
 use App\Service\Task\TaskManager;
+use App\Service\VersionedUpdater;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -47,7 +48,7 @@ class TaskToolTest extends TestCase
         $this->searcher = $this->createStub(SearcherInterface::class);
         $this->container = $this->createStub(ContainerInterface::class);
 
-        $this->tool = new TaskTool($this->taskManager, $this->factory, $this->searcher);
+        $this->tool = new TaskTool($this->taskManager, $this->factory, $this->searcher, $this->createStub(VersionedUpdater::class));
         $this->tool->setContainer($this->container);
     }
 

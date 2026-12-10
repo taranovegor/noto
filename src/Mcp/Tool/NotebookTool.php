@@ -8,9 +8,11 @@ use App\Component\Searcher\SearcherInterface;
 use App\Dto\Notebook\CreateNotebookDto;
 use App\Dto\Notebook\UpdateNotebookDto;
 use App\Entity\Notebook;
+use App\Exception\VersionConflictException;
 use App\Factory\Notebook\NotebookResponseDtoFactory;
 use App\Service\Notebook\NotebookManager;
 use App\Service\Notebook\NotebookSearchDefinition;
+use App\Service\VersionedUpdater;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\Result\CallToolResult;
@@ -28,6 +30,7 @@ class NotebookTool extends AbstractTool
         private readonly NotebookManager $notebookManager,
         private readonly NotebookResponseDtoFactory $factory,
         private readonly SearcherInterface $searcher,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -77,9 +80,29 @@ class NotebookTool extends AbstractTool
         return $this->handle($context, function (#[MapSearch(NotebookSearchDefinition::class)] SearchQuery $query): CallToolResult {
             return $this->success(
                 $this->searcher->search($query)->map($this->factory->create(...))->getData(),
-                [AbstractNormalizer::GROUPS => ['notebook:list']],
+                [AbstractNormalizer::GROUPS => ['notebook:list'], AbstractNormalizer::IGNORED_ATTRIBUTES => ['extractionInstructions', 'version']],
             );
         });
+    }
+
+    #[McpTool(
+        name: 'get_notebook',
+        description: '[Query Tool] Get a notebook by UUID with all its fields and its version. Call it before you change the notebook.',
+        annotations: new ToolAnnotations(
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+        ),
+    )]
+    public function get(
+        RequestContext $context,
+        #[Schema(description: 'UUID of the notebook', format: 'uuid')]
+        string $notebookId,
+    ): CallToolResult {
+        return $this->handle($context, fn (): CallToolResult => $this->success(
+            $this->factory->create($this->notebookManager->get(Uuid::fromString($notebookId))),
+            [AbstractNormalizer::GROUPS => ['notebook:read']],
+        ));
     }
 
     #[McpTool(
@@ -117,6 +140,9 @@ class NotebookTool extends AbstractTool
         });
     }
 
+    /**
+     * @param list<array{field: string, oldText: string, newText: string}>|null $edits
+     */
     #[McpTool(
         name: 'update_notebook',
         description: '[Update Tool] Update one or more fields of an existing notebook.',
@@ -134,17 +160,49 @@ class NotebookTool extends AbstractTool
         ],
         'description' => [
             'type' => ['string', 'null'],
-            'description' => 'New notebook description. Omit to keep current value.',
+            'description' => 'New notebook description. Replaces the whole description and requires `version`. To change part of the description, pass edits instead. Omit to keep current value.',
+        ],
+        'extractionInstructions' => [
+            'type' => ['string', 'null'],
+            'description' => 'New instructions for extracting content into this notebook. Replaces the whole instructions and requires `version`. To change part of them, pass edits instead. Omit to keep current value.',
         ],
     ])]
     public function update(
         RequestContext $context,
         #[Schema(description: 'UUID of the notebook to update', format: 'uuid')]
         string $notebookId,
+        #[Schema(description: 'The notebook version you read. Required when you replace the whole description or extractionInstructions. If the notebook changed since then, the tool refuses and returns the current notebook.')]
+        ?int $version = null,
+        #[Schema(
+            description: 'Fragment edits of long text fields, applied in order. Each oldText must occur exactly once in the current text. Edits need no version. If any edit does not apply, nothing is saved.',
+            items: [
+                'type' => 'object',
+                'properties' => [
+                    'field' => ['type' => 'string', 'enum' => ['description', 'extractionInstructions']],
+                    'oldText' => ['type' => 'string', 'minLength' => 1, 'description' => 'Exact text to replace. Include enough surrounding text to make it unique.'],
+                    'newText' => ['type' => 'string', 'description' => 'Text to put in its place. An empty string deletes oldText.'],
+                ],
+                'required' => ['field', 'oldText', 'newText'],
+            ],
+            minItems: 1,
+        )]
+        ?array $edits = null,
     ): CallToolResult {
-        return $this->handle($context, function (UpdateNotebookDto $dto) use ($notebookId): CallToolResult {
+        return $this->handle($context, function (UpdateNotebookDto $dto) use ($notebookId, $version, $edits): CallToolResult {
             $notebook = $this->notebookManager->get(Uuid::fromString($notebookId));
-            $this->notebookManager->update($notebook, $dto);
+            $this->assertVersionGiven($dto, $version);
+
+            try {
+                $this->updater->update(
+                    $notebook,
+                    $version,
+                    $dto,
+                    $this->fieldEdits($edits),
+                    fn (UpdateNotebookDto $changes) => $this->notebookManager->update($notebook, $changes),
+                );
+            } catch (VersionConflictException $e) {
+                return $this->conflict($e, $this->factory->create($notebook), [AbstractNormalizer::GROUPS => ['notebook:read']]);
+            }
 
             return $this->success($this->factory->create($notebook), [
                 AbstractNormalizer::GROUPS => ['notebook:read'],

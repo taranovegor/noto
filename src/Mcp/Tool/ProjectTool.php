@@ -4,8 +4,10 @@ namespace App\Mcp\Tool;
 
 use App\Dto\Project\CreateProjectDto;
 use App\Dto\Project\UpdateProjectDto;
+use App\Exception\VersionConflictException;
 use App\Factory\Project\ProjectResponseDtoFactory;
 use App\Service\Project\ProjectManager;
+use App\Service\VersionedUpdater;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\Result\CallToolResult;
@@ -18,6 +20,7 @@ class ProjectTool extends AbstractTool
     public function __construct(
         private readonly ProjectManager $projectManager,
         private readonly ProjectResponseDtoFactory $factory,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -92,6 +95,9 @@ class ProjectTool extends AbstractTool
         });
     }
 
+    /**
+     * @param list<array{field: string, oldText: string, newText: string}>|null $edits
+     */
     #[McpTool(
         name: 'update_project',
         description: '[Update Tool] Update one or more fields of an existing project.',
@@ -131,7 +137,7 @@ class ProjectTool extends AbstractTool
         ],
         'instructions' => [
             'type' => ['string', 'null'],
-            'description' => 'New Markdown rules for writing the project\'s tasks. Replaces the entire text. Pass an empty string to clear the rules. Omit to keep the current value.',
+            'description' => 'New Markdown rules for writing the project\'s tasks. Replaces the entire text and requires `version`. To change part of the rules, pass edits instead. Pass an empty string to clear the rules. Omit to keep the current value.',
             'example' => 'Write notes as business logic only. Do not name classes or files.',
         ],
     ])]
@@ -139,10 +145,38 @@ class ProjectTool extends AbstractTool
         RequestContext $context,
         #[Schema(description: 'UUID of the project to update', format: 'uuid')]
         string $projectId,
+        #[Schema(description: 'The project version you read. Required when you replace the whole instructions. If the project changed since then, the tool refuses and returns the current project.')]
+        ?int $version = null,
+        #[Schema(
+            description: 'Fragment edits of long text fields, applied in order. Each oldText must occur exactly once in the current text. Edits need no version. If any edit does not apply, nothing is saved.',
+            items: [
+                'type' => 'object',
+                'properties' => [
+                    'field' => ['type' => 'string', 'enum' => ['instructions']],
+                    'oldText' => ['type' => 'string', 'minLength' => 1, 'description' => 'Exact text to replace. Include enough surrounding text to make it unique.'],
+                    'newText' => ['type' => 'string', 'description' => 'Text to put in its place. An empty string deletes oldText.'],
+                ],
+                'required' => ['field', 'oldText', 'newText'],
+            ],
+            minItems: 1,
+        )]
+        ?array $edits = null,
     ): CallToolResult {
-        return $this->handle($context, function (UpdateProjectDto $dto) use ($projectId): object {
+        return $this->handle($context, function (UpdateProjectDto $dto) use ($projectId, $version, $edits): object {
             $project = $this->projectManager->get(Uuid::fromString($projectId));
-            $this->projectManager->update($project, $dto);
+            $this->assertVersionGiven($dto, $version);
+
+            try {
+                $this->updater->update(
+                    $project,
+                    $version,
+                    $dto,
+                    $this->fieldEdits($edits),
+                    fn (UpdateProjectDto $changes) => $this->projectManager->update($project, $changes),
+                );
+            } catch (VersionConflictException $e) {
+                return $this->conflict($e, $this->factory->createDetails($project), []);
+            }
 
             return $this->factory->createDetails($project);
         });

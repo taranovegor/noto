@@ -29,6 +29,7 @@ readonly class NoteResponseDtoFactory
             $note->content,
             $note->createdAt,
             $note->updatedAt,
+            $note->version,
             $attachments,
         );
     }

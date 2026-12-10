@@ -33,6 +33,7 @@ readonly class TaskResponseDtoFactory
             $task->note,
             $task->createdAt,
             $task->updatedAt,
+            $task->version,
             $attachments,
         );
     }

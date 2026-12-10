@@ -8,9 +8,11 @@ use App\Component\Searcher\SearcherInterface;
 use App\Dto\Memo\CreateMemoDto;
 use App\Dto\Memo\UpdateMemoDto;
 use App\Entity\Memo;
+use App\Exception\VersionConflictException;
 use App\Factory\Memo\MemoResponseDtoFactory;
 use App\Service\Memo\MemoManager;
 use App\Service\Memo\MemoSearchDefinition;
+use App\Service\VersionedUpdater;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\Result\CallToolResult;
@@ -28,6 +30,7 @@ class MemoTool extends AbstractTool
         private readonly MemoManager $memoManager,
         private readonly MemoResponseDtoFactory $factory,
         private readonly SearcherInterface $searcher,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -79,9 +82,29 @@ class MemoTool extends AbstractTool
         return $this->handle($context, function (#[MapSearch(MemoSearchDefinition::class)] SearchQuery $query): CallToolResult {
             return $this->success(
                 $this->searcher->search($query)->map($this->factory->create(...))->getData(),
-                [AbstractNormalizer::GROUPS => ['memo:list']],
+                [AbstractNormalizer::GROUPS => ['memo:list'], AbstractNormalizer::IGNORED_ATTRIBUTES => ['version']],
             );
         });
+    }
+
+    #[McpTool(
+        name: 'get_memo',
+        description: '[Query Tool] Get a memo by UUID with all its fields and its version. Call it before you change the memo.',
+        annotations: new ToolAnnotations(
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+        ),
+    )]
+    public function get(
+        RequestContext $context,
+        #[Schema(description: 'UUID of the memo', format: 'uuid')]
+        string $memoId,
+    ): CallToolResult {
+        return $this->handle($context, fn (): CallToolResult => $this->success(
+            $this->factory->create($this->memoManager->get(Uuid::fromString($memoId))),
+            [AbstractNormalizer::GROUPS => ['memo:read']],
+        ));
     }
 
     #[McpTool(
@@ -112,6 +135,9 @@ class MemoTool extends AbstractTool
         });
     }
 
+    /**
+     * @param list<array{field: string, oldText: string, newText: string}>|null $edits
+     */
     #[McpTool(
         name: 'update_memo',
         description: '[Update Tool] Update one or more fields of an existing memo.',
@@ -124,7 +150,7 @@ class MemoTool extends AbstractTool
     #[Schema(type: 'object', properties: [
         'content' => [
             'type' => ['string', 'null'],
-            'description' => 'Update memo content/body. First line starting with # is used as the title. Omit to keep the current value.',
+            'description' => 'New memo content. First line starting with # is used as the title. Replaces the whole content and requires `version`. To change part of the content, pass edits instead. Omit to keep the current value.',
             'minLength' => 1,
             'example' => '# Updated Title\n\nUpdated content...',
         ],
@@ -133,10 +159,38 @@ class MemoTool extends AbstractTool
         RequestContext $context,
         #[Schema(description: 'UUID of the memo to update', format: 'uuid')]
         string $memoId,
+        #[Schema(description: 'The memo version you read. Required when you replace the whole content. If the memo changed since then, the tool refuses and returns the current memo.')]
+        ?int $version = null,
+        #[Schema(
+            description: 'Fragment edits of long text fields, applied in order. Each oldText must occur exactly once in the current text. Edits need no version. If any edit does not apply, nothing is saved.',
+            items: [
+                'type' => 'object',
+                'properties' => [
+                    'field' => ['type' => 'string', 'enum' => ['content']],
+                    'oldText' => ['type' => 'string', 'minLength' => 1, 'description' => 'Exact text to replace. Include enough surrounding text to make it unique.'],
+                    'newText' => ['type' => 'string', 'description' => 'Text to put in its place. An empty string deletes oldText.'],
+                ],
+                'required' => ['field', 'oldText', 'newText'],
+            ],
+            minItems: 1,
+        )]
+        ?array $edits = null,
     ): CallToolResult {
-        return $this->handle($context, function (UpdateMemoDto $dto) use ($memoId): object {
+        return $this->handle($context, function (UpdateMemoDto $dto) use ($memoId, $version, $edits): object {
             $memo = $this->memoManager->get(Uuid::fromString($memoId));
-            $this->memoManager->update($memo, $dto);
+            $this->assertVersionGiven($dto, $version);
+
+            try {
+                $this->updater->update(
+                    $memo,
+                    $version,
+                    $dto,
+                    $this->fieldEdits($edits),
+                    fn (UpdateMemoDto $changes) => $this->memoManager->update($memo, $changes),
+                );
+            } catch (VersionConflictException $e) {
+                return $this->conflict($e, $this->factory->create($memo), [AbstractNormalizer::GROUPS => ['memo:read']]);
+            }
 
             return $this->success($this->factory->create($memo), [
                 AbstractNormalizer::GROUPS => ['memo:read'],

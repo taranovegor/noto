@@ -5,6 +5,7 @@ namespace App\Entity;
 use App\Component\Ai\Store\Attribute\Indexable;
 use App\Contract\HasUpdatedAtInterface;
 use App\Contract\LinkSourceInterface;
+use App\Contract\VersionableInterface;
 use App\Enum\RefType;
 use App\Enum\TaskPriority;
 use App\Enum\TaskStatus;
@@ -15,11 +16,12 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'tasks')]
 #[Indexable('id', fields: ['name', 'note'])]
 #[ORM\HasLifecycleCallbacks]
-class Task implements ReferenceableInterface, HasUpdatedAtInterface, LinkSourceInterface
+class Task implements ReferenceableInterface, HasUpdatedAtInterface, VersionableInterface, LinkSourceInterface
 {
     use ReferenceableTrait;
     use HasCreatedAtTrait;
     use HasUpdatedAtTrait;
+    use HasVersionTrait;
 
     #[ORM\ManyToOne(targetEntity: Project::class, inversedBy: 'tasks')]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]

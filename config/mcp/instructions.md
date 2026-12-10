@@ -6,6 +6,8 @@ Noto provides task and project management via resources and tools. All available
 
 **Update Tools (update_task, update_project):** Only fields you explicitly provide are updated. Omit any field to keep its current value (unless noted otherwise in the tool description).
 
+**Text Changes:** Task notes, note and memo content, notebook descriptions and project instructions are long texts. Before you change a record, read it with its `get_*` tool: search results omit long texts and versions. To change part of a text, pass `edits` to the update tool: they need no version. To replace a whole text, pass the new text and the `version` you read. If the record changed since then, the tool refuses and returns the current record: apply your change to it.
+
 **Error Handling:** If invalid data is provided (e.g., malformed UUID, out-of-range values, duplicate prefix) or a record is not found, a validation error will be returned describing the specific issues. Read the error details carefully and adjust your request accordingly before retrying.
 
 **Filtering:** Only fields explicitly listed in the tool's schema (under `filter` properties) can be used for filtering. If a field is not mentioned in the schema, it cannot be filtered on — attempting to filter by an unlisted field will result in a validation error.

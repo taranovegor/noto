@@ -17,6 +17,7 @@ readonly class ProjectResponseDto
         public array $aliases,
         public array $remotes,
         public \DateTimeImmutable $createdAt,
+        public int $version,
     ) {
     }
 }

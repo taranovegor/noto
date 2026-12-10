@@ -2,6 +2,7 @@
 
 namespace App\Dto\Task;
 
+use App\Component\TextEdit\Attribute\EditableText;
 use App\Component\Validator\Constraint\EntityExists;
 use App\Entity\Project;
 use App\Enum\TaskPriority;
@@ -17,6 +18,7 @@ final readonly class UpdateTaskDto
         public ?TaskPriority $priority = null,
         public ?TaskStatus $status = null,
         public ?\DateTimeImmutable $deadline = null,
+        #[EditableText]
         public ?string $note = null,
     ) {
     }

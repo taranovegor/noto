@@ -27,6 +27,7 @@ readonly class MemoResponseDtoFactory
             $memo->content,
             $memo->createdAt,
             $memo->updatedAt,
+            $memo->version,
             $attachments,
         );
     }

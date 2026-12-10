@@ -20,6 +20,8 @@ readonly class MemoResponseDto
         public \DateTimeInterface $createdAt,
         #[Groups(['memo:read', 'memo:list'])]
         public \DateTimeInterface $updatedAt,
+        #[Groups(['memo:read', 'memo:list'])]
+        public int $version,
         #[Groups(['memo:read'])]
         public ?array $attachments = null,
     ) {

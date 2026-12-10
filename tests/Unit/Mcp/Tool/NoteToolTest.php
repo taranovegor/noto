@@ -12,6 +12,7 @@ use App\Service\Link\LinkerInterface;
 use App\Service\Note\NoteFinder;
 use App\Service\Note\NoteManager;
 use App\Service\Notebook\NotebookManager;
+use App\Service\VersionedUpdater;
 use PHPUnit\Framework\TestCase;
 
 class NoteToolTest extends TestCase
@@ -35,7 +36,7 @@ class NoteToolTest extends TestCase
         $this->noteFinder = new NoteFinder($searcher);
         $this->factory = $this->createStub(NoteResponseDtoFactory::class);
 
-        $this->tool = new NoteTool($this->noteManager, $this->noteFinder, $this->notebookManager, $this->factory);
+        $this->tool = new NoteTool($this->noteManager, $this->noteFinder, $this->notebookManager, $this->factory, $this->createStub(VersionedUpdater::class));
     }
 
     public function testToolHasNoteManager(): void

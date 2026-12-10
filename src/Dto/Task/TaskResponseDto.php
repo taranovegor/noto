@@ -34,6 +34,8 @@ readonly class TaskResponseDto
         public \DateTimeInterface $createdAt,
         #[Groups(['task:read', 'task:list'])]
         public \DateTimeInterface $updatedAt,
+        #[Groups(['task:read', 'task:list'])]
+        public int $version,
         #[Groups(['task:read'])]
         public ?array $attachments = null,
     ) {

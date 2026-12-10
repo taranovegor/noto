@@ -24,6 +24,8 @@ readonly class NoteResponseDto
         public \DateTimeInterface $createdAt,
         #[Groups(['note:read', 'note:list'])]
         public \DateTimeInterface $updatedAt,
+        #[Groups(['note:read', 'note:list'])]
+        public int $version,
         #[Groups(['note:read'])]
         public ?array $attachments = null,
     ) {

@@ -17,6 +17,7 @@ class ProjectResponseDtoFactory
             $project->aliases,
             $project->remotes,
             $project->createdAt,
+            $project->version,
         );
     }
 
@@ -29,6 +30,7 @@ class ProjectResponseDtoFactory
             $project->aliases,
             $project->remotes,
             $project->createdAt,
+            $project->version,
             $project->instructions,
         );
     }

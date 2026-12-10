@@ -9,6 +9,7 @@ use App\Repository\MemoRepository;
 use App\Service\Flusher;
 use App\Service\Link\LinkerInterface;
 use App\Service\Memo\MemoManager;
+use App\Service\VersionedUpdater;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -30,7 +31,7 @@ class MemoToolTest extends TestCase
         $this->searcher = $this->createStub(SearcherInterface::class);
         $this->container = $this->createStub(ContainerInterface::class);
 
-        $this->tool = new MemoTool($this->memoManager, $this->factory, $this->searcher);
+        $this->tool = new MemoTool($this->memoManager, $this->factory, $this->searcher, $this->createStub(VersionedUpdater::class));
     }
 
     public function testToolHasNoteManager(): void

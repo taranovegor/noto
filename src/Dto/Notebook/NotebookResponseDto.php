@@ -19,6 +19,8 @@ readonly class NotebookResponseDto
         #[Groups(['notebook:read', 'notebook:list'])]
         public \DateTimeInterface $updatedAt,
         #[Groups(['notebook:read', 'notebook:list'])]
+        public int $version,
+        #[Groups(['notebook:read', 'notebook:list'])]
         public ?string $extractionInstructions = null,
     ) {
     }

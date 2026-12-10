@@ -8,6 +8,7 @@ use App\Mcp\Tool\NotebookTool;
 use App\Repository\NotebookRepository;
 use App\Service\Flusher;
 use App\Service\Notebook\NotebookManager;
+use App\Service\VersionedUpdater;
 use PHPUnit\Framework\TestCase;
 
 class NotebookToolTest extends TestCase
@@ -26,7 +27,7 @@ class NotebookToolTest extends TestCase
         $this->factory = $this->createStub(NotebookResponseDtoFactory::class);
         $this->searcher = $this->createStub(SearcherInterface::class);
 
-        $this->tool = new NotebookTool($this->notebookManager, $this->factory, $this->searcher);
+        $this->tool = new NotebookTool($this->notebookManager, $this->factory, $this->searcher, $this->createStub(VersionedUpdater::class));
     }
 
     public function testToolHasNotebookManager(): void

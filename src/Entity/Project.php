@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Contract\HasUpdatedAtInterface;
+use App\Contract\VersionableInterface;
 use App\Enum\RefType;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -11,12 +12,13 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'projects')]
 #[ORM\HasLifecycleCallbacks]
-class Project implements ReferenceableInterface, HasUpdatedAtInterface
+class Project implements ReferenceableInterface, HasUpdatedAtInterface, VersionableInterface
 {
     use UidTrait;
     use ReferenceableTrait;
     use HasCreatedAtTrait;
     use HasUpdatedAtTrait;
+    use HasVersionTrait;
 
     #[ORM\Column(length: 255)]
     public string $name;

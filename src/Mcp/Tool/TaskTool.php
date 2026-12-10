@@ -8,9 +8,11 @@ use App\Component\Searcher\SearcherInterface;
 use App\Dto\Task\CreateTaskDto;
 use App\Dto\Task\UpdateTaskDto;
 use App\Entity\Task;
+use App\Exception\VersionConflictException;
 use App\Factory\Task\TaskResponseDtoFactory;
 use App\Service\Task\TaskManager;
 use App\Service\Task\TaskSearchDefinition;
+use App\Service\VersionedUpdater;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\Result\CallToolResult;
@@ -28,12 +30,13 @@ class TaskTool extends AbstractTool
         private readonly TaskManager $taskManager,
         private readonly TaskResponseDtoFactory $factory,
         private readonly SearcherInterface $searcher,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
     #[McpTool(
         name: 'search_tasks',
-        description: '[Query Tool] Search and filter tasks with optional sorting and pagination.',
+        description: '[Query Tool] Search and filter tasks with optional sorting and pagination. Results omit the note: read a task with get_task.',
         annotations: new ToolAnnotations(
             readOnlyHint: true,
             destructiveHint: false,
@@ -90,9 +93,29 @@ class TaskTool extends AbstractTool
         return $this->handle($context, function (#[MapSearch(TaskSearchDefinition::class)] SearchQuery $query): CallToolResult {
             return $this->success(
                 $this->searcher->search($query)->map($this->factory->create(...))->getData(),
-                [AbstractNormalizer::GROUPS => ['task:list']],
+                [AbstractNormalizer::GROUPS => ['task:list'], AbstractNormalizer::IGNORED_ATTRIBUTES => ['version']],
             );
         });
+    }
+
+    #[McpTool(
+        name: 'get_task',
+        description: '[Query Tool] Get a task by UUID with all its fields and its version. Call it before you change the task.',
+        annotations: new ToolAnnotations(
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+        ),
+    )]
+    public function get(
+        RequestContext $context,
+        #[Schema(description: 'UUID of the task', format: 'uuid')]
+        string $taskId,
+    ): CallToolResult {
+        return $this->handle($context, fn (): CallToolResult => $this->success(
+            $this->factory->create($this->taskManager->get(Uuid::fromString($taskId))),
+            [AbstractNormalizer::GROUPS => ['task:read']],
+        ));
     }
 
     #[McpTool(
@@ -153,6 +176,9 @@ class TaskTool extends AbstractTool
         });
     }
 
+    /**
+     * @param list<array{field: string, oldText: string, newText: string}>|null $edits
+     */
     #[McpTool(
         name: 'update_task',
         description: '[Update Tool] Update one or more fields of an existing task.',
@@ -196,7 +222,7 @@ class TaskTool extends AbstractTool
         ],
         'note' => [
             'type' => ['string', 'null'],
-            'description' => 'Update task notes/description. Omit to keep the current value.',
+            'description' => 'New task note. Replaces the whole note and requires `version`. To change part of the note, pass edits instead. Omit to keep the current value.',
             'example' => 'Need code review before deployment',
         ],
     ])]
@@ -204,10 +230,38 @@ class TaskTool extends AbstractTool
         RequestContext $context,
         #[Schema(description: 'UUID of the task to update', format: 'uuid')]
         string $taskId,
+        #[Schema(description: 'The task version you read. Required when you replace the whole note. If the task changed since then, the tool refuses and returns the current task.')]
+        ?int $version = null,
+        #[Schema(
+            description: 'Fragment edits of long text fields, applied in order. Each oldText must occur exactly once in the current text. Edits need no version. If any edit does not apply, nothing is saved.',
+            items: [
+                'type' => 'object',
+                'properties' => [
+                    'field' => ['type' => 'string', 'enum' => ['note']],
+                    'oldText' => ['type' => 'string', 'minLength' => 1, 'description' => 'Exact text to replace. Include enough surrounding text to make it unique.'],
+                    'newText' => ['type' => 'string', 'description' => 'Text to put in its place. An empty string deletes oldText.'],
+                ],
+                'required' => ['field', 'oldText', 'newText'],
+            ],
+            minItems: 1,
+        )]
+        ?array $edits = null,
     ): CallToolResult {
-        return $this->handle($context, function (UpdateTaskDto $dto) use ($taskId): object {
+        return $this->handle($context, function (UpdateTaskDto $dto) use ($taskId, $version, $edits): object {
             $task = $this->taskManager->get(Uuid::fromString($taskId));
-            $this->taskManager->update($task, $dto);
+            $this->assertVersionGiven($dto, $version);
+
+            try {
+                $this->updater->update(
+                    $task,
+                    $version,
+                    $dto,
+                    $this->fieldEdits($edits),
+                    fn (UpdateTaskDto $changes) => $this->taskManager->update($task, $changes),
+                );
+            } catch (VersionConflictException $e) {
+                return $this->conflict($e, $this->factory->create($task), [AbstractNormalizer::GROUPS => ['task:read']]);
+            }
 
             return $this->success($this->factory->create($task), [
                 AbstractNormalizer::GROUPS => ['task:read'],

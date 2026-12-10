@@ -5,6 +5,7 @@ namespace App\Entity;
 use App\Component\Ai\Store\Attribute\Indexable;
 use App\Contract\HasUpdatedAtInterface;
 use App\Contract\LinkSourceInterface;
+use App\Contract\VersionableInterface;
 use App\Enum\RefType;
 use App\Repository\MemoRepository;
 use Doctrine\ORM\Mapping as ORM;
@@ -13,11 +14,12 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'memos')]
 #[ORM\HasLifecycleCallbacks]
 #[Indexable('id', fields: ['content'])]
-class Memo implements ReferenceableInterface, HasUpdatedAtInterface, LinkSourceInterface
+class Memo implements ReferenceableInterface, HasUpdatedAtInterface, VersionableInterface, LinkSourceInterface
 {
     use ReferenceableTrait;
     use HasCreatedAtTrait;
     use HasUpdatedAtTrait;
+    use HasVersionTrait;
 
     #[ORM\Column(type: 'text')]
     public string $content;

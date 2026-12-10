@@ -8,6 +8,7 @@ use App\Mcp\Tool\ProjectTool;
 use App\Repository\ProjectRepository;
 use App\Service\Flusher;
 use App\Service\Project\ProjectManager;
+use App\Service\VersionedUpdater;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +28,7 @@ class ProjectToolTest extends TestCase
         $this->factory = $this->createStub(ProjectResponseDtoFactory::class);
         $this->container = $this->createStub(ContainerInterface::class);
 
-        $this->tool = new ProjectTool($this->projectManager, $this->factory);
+        $this->tool = new ProjectTool($this->projectManager, $this->factory, $this->createStub(VersionedUpdater::class));
         $this->tool->setContainer($this->container);
     }
 

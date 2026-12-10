@@ -3,6 +3,7 @@
 namespace App\Dto\Project;
 
 use App\Component\Git\Constraint\RemoteUrl;
+use App\Component\TextEdit\Attribute\EditableText;
 use App\Component\Validator\Constraint\EntityExists;
 use App\Entity\Project;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -21,6 +22,7 @@ final readonly class UpdateProjectDto
         public ?array $aliases = null,
         #[Assert\All([new RemoteUrl()])]
         public ?array $remotes = null,
+        #[EditableText]
         public ?string $instructions = null,
     ) {
     }
