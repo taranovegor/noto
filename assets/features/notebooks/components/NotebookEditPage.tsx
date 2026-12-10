@@ -1,16 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import {
   useGetNotebookQuery,
   useCreateNotebookMutation,
   useUpdateNotebookMutation,
 } from '../store/api';
-import { useDraftSave, useDraftRestore, useFormDirty } from '../../../shared/hooks';
+import { useDraftSave, useDraftRestore, useSaveTracking } from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
 import { FormShell } from '../../../shared/components';
 import { NOTEBOOK_DRAFT_KEY } from '../constants';
-import { parseError } from '../../../shared/utils';
 import { NotebookPageSkeleton } from './NotebookPageSkeleton';
 import styles from './NotebookPage.module.css';
 
@@ -18,6 +17,14 @@ interface FormState {
   title: string;
   description: string;
   extractionInstructions: string;
+}
+
+function normalizeForm(form: FormState): FormState {
+  return {
+    title: form.title.trim(),
+    description: form.description.trim(),
+    extractionInstructions: form.extractionInstructions.trim(),
+  };
 }
 
 export function NotebookEditPage() {
@@ -43,19 +50,30 @@ export function NotebookEditPage() {
 
   const saving = isCreating || isUpdating;
   const { restore, clear } = useDraftSave(NOTEBOOK_DRAFT_KEY, form, isNew);
-  const { isDirty, markSaved } = useFormDirty(form);
 
-  useEffect(() => {
-    if (notebook) {
-      const state = {
-        title: notebook.title,
-        description: notebook.description,
-        extractionInstructions: notebook.extractionInstructions ?? '',
-      };
-      setForm(state);
-      markSaved(state);
-    }
-  }, [notebook, markSaved]);
+  const server = useMemo(
+    () =>
+      notebook
+        ? {
+            title: notebook.title,
+            description: notebook.description,
+            extractionInstructions: notebook.extractionInstructions ?? '',
+          }
+        : null,
+    [notebook],
+  );
+  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+    form,
+    setForm,
+    server,
+    serverUpdatedAt: notebook?.updatedAt,
+    isNew,
+    recordId: notebookId,
+    draftPrefix: NOTEBOOK_DRAFT_KEY,
+    normalize: normalizeForm,
+    saving,
+    onError: setError,
+  });
 
   useDraftRestore(isNew, restore, setForm, markSaved);
 
@@ -65,37 +83,19 @@ export function NotebookEditPage() {
       return;
     }
 
-    setError(null);
-
-    try {
+    await save(async (body) => {
+      const request = { ...body, extractionInstructions: body.extractionInstructions || null };
       if (isNew) {
-        const created = await createNotebook({
-          title: form.title.trim(),
-          description: form.description.trim(),
-          extractionInstructions: form.extractionInstructions.trim() || null,
-        }).unwrap();
+        const created = await createNotebook(request).unwrap();
         clear();
-        navigate(`/notebooks/${created.id}`);
-      } else {
-        await updateNotebook({
-          id: notebookId,
-          body: {
-            title: form.title.trim(),
-            description: form.description.trim(),
-            extractionInstructions: form.extractionInstructions.trim() || null,
-          },
-        }).unwrap();
-        markSaved({
-          title: form.title.trim(),
-          description: form.description.trim(),
-          extractionInstructions: form.extractionInstructions.trim(),
-        });
-        navigate(`/notebooks/${notebookId}`);
+        return `/notebooks/${created.id}`;
       }
-    } catch (err: unknown) {
-      setError(parseError(err).message);
-    }
+      await updateNotebook({ id: notebookId, body: request }).unwrap();
+      return `/notebooks/${notebookId}`;
+    });
   };
+
+  const shownError = error ?? (loadError ? 'Failed to load notebook' : null);
 
   useActionBar({
     backButton: {
@@ -105,25 +105,24 @@ export function NotebookEditPage() {
     },
     buttons: [
       {
-        icon: Save,
-        label: 'Save',
+        ...saveButton,
         primary: true,
         disabled: saving || (!isNew && !isDirty),
         onPress: handleSave,
       },
     ],
+    message: shownError,
   });
 
   if (isLoading) {
     return <NotebookPageSkeleton />;
   }
 
-  const loadErrorMessage = loadError ? 'Failed to load notebook' : null;
-
   return (
     <FormShell
       backTo={isNew ? '/notebooks' : `/notebooks/${notebookId}`}
-      error={error ?? loadErrorMessage}
+      error={shownError}
+      errorInActionBar
       saving={saving}
       showSaveBar={isNew || isDirty}
       onSubmit={(e) => {

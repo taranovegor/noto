@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Paperclip } from 'lucide-react';
+import { ArrowLeft, Paperclip } from 'lucide-react';
 import {
   useGetMemoQuery,
   useCreateMemoMutation,
@@ -10,14 +10,17 @@ import {
 } from '../store/api';
 import { useAttachmentUpload } from '../../attachments';
 import { MarkdownEditor, FormShell, AttachmentsList } from '../../../shared/components';
-import { useDraftSave, useDraftRestore, useFormDirty } from '../../../shared/hooks';
+import { useDraftSave, useDraftRestore, useSaveTracking } from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
 import { MEMO_DRAFT_KEY } from '../constants';
-import { parseError } from '../../../shared/utils';
 import { MemoPageSkeleton } from './MemoPageSkeleton';
 
 interface FormState {
   content: string;
+}
+
+function normalizeForm(form: FormState): FormState {
+  return { content: form.content.trim() };
 }
 
 export function MemoPage() {
@@ -60,15 +63,20 @@ export function MemoPage() {
   const saving = isCreating || isUpdating;
 
   const { restore, clear } = useDraftSave(MEMO_DRAFT_KEY, form, isNew);
-  const { isDirty, markSaved } = useFormDirty(form);
 
-  useEffect(() => {
-    if (memo) {
-      const state = { content: memo.content };
-      setForm(state);
-      markSaved(state);
-    }
-  }, [memo, markSaved]);
+  const server = useMemo(() => (memo ? { content: memo.content } : null), [memo]);
+  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+    form,
+    setForm,
+    server,
+    serverUpdatedAt: memo?.updatedAt,
+    isNew,
+    recordId: memoId,
+    draftPrefix: MEMO_DRAFT_KEY,
+    normalize: normalizeForm,
+    saving,
+    onError: setError,
+  });
 
   useDraftRestore(isNew, restore, setForm, markSaved);
 
@@ -78,28 +86,21 @@ export function MemoPage() {
       return;
     }
 
-    setError(null);
-
-    try {
+    await save(async (body) => {
       if (isNew) {
         const created = await createMemo({
-          content: form.content.trim(),
+          ...body,
           attachments: pendingAttachments.map((a) => a.id),
         }).unwrap();
         clear();
-        navigate(`/memos/${created.id}`);
+        return `/memos/${created.id}`;
       } else {
-        if (!memoId) return;
-        await updateMemo({
-          id: memoId,
-          body: { content: form.content.trim() },
-        }).unwrap();
-        markSaved({ content: form.content.trim() });
+        await updateMemo({ id: memoId!, body }).unwrap();
       }
-    } catch (err: unknown) {
-      setError(parseError(err).message);
-    }
+    });
   };
+
+  const shownError = error ?? (loadError ? 'Failed to load memo' : null);
 
   useActionBar({
     backButton: {
@@ -109,8 +110,7 @@ export function MemoPage() {
     },
     buttons: [
       {
-        icon: Save,
-        label: 'Save',
+        ...saveButton,
         primary: true,
         disabled: saving || attachUploading || (!isNew && !isDirty),
         onPress: handleSave,
@@ -122,6 +122,7 @@ export function MemoPage() {
         onPress: () => fileInputRef.current?.click(),
       },
     ],
+    message: shownError,
   });
 
   if (isLoading) {
@@ -131,7 +132,8 @@ export function MemoPage() {
   return (
     <FormShell
       backTo="/memos"
-      error={error ?? (loadError ? 'Failed to load memo' : null)}
+      error={shownError}
+      errorInActionBar
       saving={saving}
       showSaveBar={isNew || isDirty}
       onSubmit={(e) => {

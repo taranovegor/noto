@@ -7,6 +7,8 @@ interface FormShellProps {
   backTo: string;
   children: React.ReactNode;
   error?: string | null;
+  /** The mobile action bar shows the error, so the form shows it on desktop only. */
+  errorInActionBar?: boolean;
   saving?: boolean;
   showSaveBar: boolean;
   submitLabel?: string;
@@ -18,6 +20,7 @@ export function FormShell({
   backTo,
   children,
   error,
+  errorInActionBar = false,
   saving,
   showSaveBar,
   submitLabel,
@@ -31,7 +34,10 @@ export function FormShell({
       <BackButton onClick={handleBack} />
       {children}
       {error && (
-        <div className={`error-message ${styles.error}`} role="alert">
+        <div
+          className={`error-message ${styles.error} ${errorInActionBar ? styles.errorDesktopOnly : ''}`}
+          role="alert"
+        >
           {error}
         </div>
       )}

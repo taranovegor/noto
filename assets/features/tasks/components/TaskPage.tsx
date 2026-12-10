@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Paperclip } from 'lucide-react';
+import { ArrowLeft, Paperclip } from 'lucide-react';
 import type { TaskResponseDto, TaskPriority } from '../types';
 import {
   useGetTaskQuery,
@@ -26,7 +26,12 @@ import {
   FormShell,
   AttachmentsList,
 } from '../../../shared/components';
-import { useAutoResize, useDraftSave, useDraftRestore, useFormDirty } from '../../../shared/hooks';
+import {
+  useAutoResize,
+  useDraftSave,
+  useDraftRestore,
+  useSaveTracking,
+} from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
 import { parseError } from '../../../shared/utils';
 import { TaskPageSkeleton } from './TaskPageSkeleton';
@@ -50,6 +55,10 @@ function fromTask(task: TaskResponseDto): FormState {
     note: task.note ?? '',
     projectId: task.projectId ?? undefined,
   };
+}
+
+function normalizeForm(form: FormState): FormState {
+  return { ...form, name: form.name.trim() };
 }
 
 export function TaskPage() {
@@ -91,16 +100,24 @@ export function TaskPage() {
 
   useAutoResize(nameInputRef, form.name);
   const { restore, clear } = useDraftSave(TASK_DRAFT_KEY, form, isNew);
-  const { isDirty, markSaved } = useFormDirty(form);
+
+  const server = useMemo(() => (task ? fromTask(task) : null), [task]);
+  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+    form,
+    setForm,
+    server,
+    serverUpdatedAt: task?.updatedAt,
+    isNew,
+    recordId: taskId,
+    draftPrefix: TASK_DRAFT_KEY,
+    normalize: normalizeForm,
+    saving,
+    onError: setSaveError,
+  });
 
   useEffect(() => {
-    if (task) {
-      const state = fromTask(task);
-      setForm(state);
-      markSaved(state);
-      localStorage.removeItem(TASK_DRAFT_KEY);
-    }
-  }, [task, markSaved]);
+    if (task) localStorage.removeItem(TASK_DRAFT_KEY);
+  }, [task]);
 
   useDraftRestore(isNew, restore, setForm, markSaved);
 
@@ -119,41 +136,32 @@ export function TaskPage() {
       return;
     }
 
-    try {
-      setSaveError(null);
-
+    await save(async (body) => {
       if (isNew) {
         const created = await createTask({
-          name: form.name.trim(),
-          completed: form.completed,
-          priority: form.priority || undefined,
-          deadline: form.deadline || undefined,
-          note: form.note || undefined,
-          projectId: form.projectId || undefined,
+          name: body.name,
+          completed: body.completed,
+          priority: body.priority || undefined,
+          deadline: body.deadline || undefined,
+          note: body.note || undefined,
+          projectId: body.projectId || undefined,
           attachments: pendingAttachments.map((a) => a.id),
         }).unwrap();
         clear();
-        navigate(`/tasks/${created.id}`);
-      } else {
-        if (!taskId) return;
-        const updated = await updateTask({
-          id: taskId,
-          body: {
-            name: form.name.trim(),
-            completed: form.completed,
-            priority: form.priority ?? null,
-            deadline: form.deadline || null,
-            note: form.note || null,
-            projectId: form.projectId ?? null,
-          },
-        }).unwrap();
-        const state = fromTask(updated);
-        setForm(state);
-        markSaved(state);
+        return `/tasks/${created.id}`;
       }
-    } catch (err: unknown) {
-      setSaveError(parseError(err).message);
-    }
+      await updateTask({
+        id: taskId!,
+        body: {
+          name: body.name,
+          completed: body.completed,
+          priority: body.priority ?? null,
+          deadline: body.deadline || null,
+          note: body.note || null,
+          projectId: body.projectId ?? null,
+        },
+      }).unwrap();
+    });
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -217,8 +225,7 @@ export function TaskPage() {
     },
     buttons: [
       {
-        icon: Save,
-        label: 'Save',
+        ...saveButton,
         primary: true,
         disabled: saving || attachUploading || (!isNew && !isDirty),
         onPress: () => void handleSave({ preventDefault: () => {} } as React.SyntheticEvent),
@@ -230,6 +237,7 @@ export function TaskPage() {
         onPress: () => fileInputRef.current?.click(),
       },
     ],
+    message: saveError,
   });
 
   if (loading) {
@@ -248,6 +256,7 @@ export function TaskPage() {
     <FormShell
       backTo="/tasks"
       error={saveError}
+      errorInActionBar
       saving={saving}
       showSaveBar={isNew || isDirty}
       onSubmit={handleSave}

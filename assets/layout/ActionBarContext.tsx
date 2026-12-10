@@ -16,6 +16,8 @@ export type ActionBarButton = {
   primary?: boolean;
   disabled?: boolean;
   badge?: string | null;
+  /** Result of the action the button started, shown on the button itself. */
+  status?: 'busy' | 'success' | 'error';
   onPress: () => void;
 };
 
@@ -33,6 +35,8 @@ export type ActionBarConfig = {
   backButton?: ActionBarButton;
   buttons: ActionBarButton[];
   input?: ActionBarInputConfig | null;
+  /** Error text shown above the bar. */
+  message?: string | null;
 };
 
 type ContextValue = {

@@ -64,7 +64,8 @@ const tasksApi = api.injectEndpoints({
           }),
         );
         try {
-          await queryFulfilled;
+          const { data } = await queryFulfilled;
+          dispatch(tasksApi.util.updateQueryData('getTask', id, () => data));
         } catch {
           patchResult.undo();
         }

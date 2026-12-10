@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Paperclip } from 'lucide-react';
+import { ArrowLeft, Paperclip } from 'lucide-react';
 import {
   useGetNoteQuery,
   useCreateNoteMutation,
@@ -14,7 +14,7 @@ import {
   useLazyGetFlashcardsQuery,
 } from '../../flashcards/store/api';
 import { MarkdownEditor, FormShell, AttachmentsList, Menu } from '../../../shared/components';
-import { useDraftSave, useDraftRestore, useFormDirty } from '../../../shared/hooks';
+import { useDraftSave, useDraftRestore, useSaveTracking } from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
 import { NOTE_DRAFT_KEY } from '../constants';
 import { parseError } from '../../../shared/utils';
@@ -24,6 +24,10 @@ import styles from './NotePage.module.css';
 interface FormState {
   title: string;
   content: string;
+}
+
+function normalizeForm(form: FormState): FormState {
+  return { title: form.title.trim(), content: form.content.trim() };
 }
 
 export function NotePage() {
@@ -106,15 +110,23 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
   const saving = isCreating || isUpdating;
 
   const { restore, clear } = useDraftSave(NOTE_DRAFT_KEY, form, isNew);
-  const { isDirty, markSaved } = useFormDirty(form);
 
-  useEffect(() => {
-    if (note) {
-      const state = { title: note.title, content: note.content };
-      setForm(state);
-      markSaved(state);
-    }
-  }, [note, markSaved]);
+  const server = useMemo(
+    () => (note ? { title: note.title, content: note.content } : null),
+    [note],
+  );
+  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+    form,
+    setForm,
+    server,
+    serverUpdatedAt: note?.updatedAt,
+    isNew,
+    recordId: noteId,
+    draftPrefix: NOTE_DRAFT_KEY,
+    normalize: normalizeForm,
+    saving,
+    onError: setError,
+  });
 
   useDraftRestore(isNew, restore, setForm, markSaved);
 
@@ -124,35 +136,18 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
       return;
     }
 
-    setError(null);
-
-    try {
+    await save(async (body) => {
       if (isNew) {
         const created = await createNote({
           notebookId,
-          body: {
-            title: form.title.trim(),
-            content: form.content.trim(),
-            attachments: pendingAttachments.map((a) => a.id),
-          },
+          body: { ...body, attachments: pendingAttachments.map((a) => a.id) },
         }).unwrap();
         clear();
-        navigate(`/notebooks/${notebookId}/notes/${created.id}`);
+        return `/notebooks/${notebookId}/notes/${created.id}`;
       } else {
-        if (!noteId) return;
-        await updateNote({
-          notebookId,
-          noteId,
-          body: {
-            title: form.title.trim(),
-            content: form.content.trim(),
-          },
-        }).unwrap();
-        markSaved({ title: form.title.trim(), content: form.content.trim() });
+        await updateNote({ notebookId, noteId: noteId!, body }).unwrap();
       }
-    } catch (err: unknown) {
-      setError(parseError(err).message);
-    }
+    });
   };
 
   const handleGenerateFlashcards = async () => {
@@ -207,6 +202,8 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
     void handleGenerateFlashcards();
   };
 
+  const shownError = error ?? (loadError ? 'Failed to load note' : null);
+
   useActionBar({
     backButton: {
       icon: ArrowLeft,
@@ -215,8 +212,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
     },
     buttons: [
       {
-        icon: Save,
-        label: 'Save',
+        ...saveButton,
         primary: true,
         disabled: saving || attachUploading || (!isNew && !isDirty),
         onPress: handleSave,
@@ -228,6 +224,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
         onPress: () => fileInputRef.current?.click(),
       },
     ],
+    message: shownError,
   });
 
   if (isLoading) {
@@ -237,7 +234,8 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
   return (
     <FormShell
       backTo={`/notebooks/${notebookId}`}
-      error={error ?? (loadError ? 'Failed to load note' : null)}
+      error={shownError}
+      errorInActionBar
       saving={saving}
       showSaveBar={isNew || isDirty}
       onSubmit={(e) => {

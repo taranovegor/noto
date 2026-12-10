@@ -89,6 +89,12 @@ const NAV_ITEMS = [
   { path: '/settings', label: 'Settings' },
 ];
 
+const STATUS_CLASSES = {
+  busy: styles.actionBarBtnBusy,
+  success: styles.actionBarBtnSuccess,
+  error: styles.actionBarBtnError,
+};
+
 function MobileActionBar() {
   const config = useActionBarConfig();
   const navigate = useNavigate();
@@ -151,6 +157,11 @@ function MobileActionBar() {
       ref={wrapRef}
       className={`${styles.actionBarWrap} ${isHidden ? styles.actionBarHidden : ''}`}
     >
+      {config?.message && (
+        <div className={`error-message ${styles.actionBarMessage}`} role="alert">
+          {config.message}
+        </div>
+      )}
       <div
         ref={actionBarRef}
         className={`${styles.actionBar} ${isExpanded ? styles.actionBarExpanded : ''}`}
@@ -207,10 +218,11 @@ function MobileActionBar() {
         {/* Feature buttons — shown when not expanded */}
         {!isMenuOpen &&
           !isInputOpen &&
-          config?.buttons.map((btn) => (
+          config?.buttons.map((btn, index) => (
             <button
-              key={btn.label}
-              className={`${styles.actionBarBtn} ${btn.primary ? styles.actionBarBtnPrimary : ''}`}
+              // Index, not label: a status change renames the button and must not remount it.
+              key={index}
+              className={`${styles.actionBarBtn} ${btn.primary ? styles.actionBarBtnPrimary : ''} ${btn.status ? STATUS_CLASSES[btn.status] : ''}`}
               onClick={btn.onPress}
               disabled={btn.disabled}
               aria-label={btn.badge ? `${btn.label} (${btn.badge})` : btn.label}
