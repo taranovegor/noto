@@ -28,6 +28,7 @@ import { NotePageSkeleton } from './features/notebooks/components/NotePageSkelet
 import { ExtractNotePageSkeleton } from './features/notebooks/components/ExtractNotePageSkeleton';
 import { TASKS_ROUTE } from './features/auth';
 import { authApi } from './features/auth/store/api';
+import { usePushSource } from './features/pushes';
 import { store } from './shared/store';
 
 const TaskPage = React.lazy(() =>
@@ -103,11 +104,18 @@ function AuthInitializer() {
   return null;
 }
 
+function PushSourceInitializer() {
+  usePushSource();
+
+  return null;
+}
+
 const router = createBrowserRouter([
   {
     element: (
       <>
         <AuthInitializer />
+        <PushSourceInitializer />
         <ProtectedRoute>
           <CentrifugoProvider>
             <App />
