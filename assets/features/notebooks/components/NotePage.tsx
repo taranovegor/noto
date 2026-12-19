@@ -13,7 +13,13 @@ import {
   useGenerateFlashcardsMutation,
   useLazyGetFlashcardsQuery,
 } from '../../flashcards/store/api';
-import { MarkdownEditor, FormShell, AttachmentsList, Menu } from '../../../shared/components';
+import {
+  MarkdownEditor,
+  FormShell,
+  AttachmentsList,
+  Menu,
+  SuggestedText,
+} from '../../../shared/components';
 import { useDraftSave, useDraftRestore, useSaveTracking } from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
 import { NOTE_DRAFT_KEY } from '../constants';
@@ -25,6 +31,8 @@ interface FormState {
   title: string;
   content: string;
 }
+
+const TEXT_FIELDS: ReadonlyArray<keyof FormState> = ['content'];
 
 function normalizeForm(form: FormState): FormState {
   return { title: form.title.trim(), content: form.content.trim() };
@@ -70,6 +78,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
     data: note,
     isLoading,
     error: loadError,
+    refetch,
   } = useGetNoteQuery({ notebookId, noteId: noteId ?? '' }, { skip: isNew || !noteId });
 
   const [createNote, { isLoading: isCreating }] = useCreateNoteMutation();
@@ -115,17 +124,20 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
     () => (note ? { title: note.title, content: note.content } : null),
     [note],
   );
-  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+  const { isDirty, markSaved, save, saveButton, fieldSuggestion, isSaving } = useSaveTracking({
     form,
     setForm,
     server,
+    serverVersion: note?.version,
     serverUpdatedAt: note?.updatedAt,
+    textFields: TEXT_FIELDS,
     isNew,
     recordId: noteId,
     draftPrefix: NOTE_DRAFT_KEY,
     normalize: normalizeForm,
     saving,
     onError: setError,
+    onConflict: refetch,
   });
 
   useDraftRestore(isNew, restore, setForm, markSaved);
@@ -136,7 +148,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
       return;
     }
 
-    await save(async (body) => {
+    await save(async (body, version) => {
       if (isNew) {
         const created = await createNote({
           notebookId,
@@ -145,7 +157,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
         clear();
         return `/notebooks/${notebookId}/notes/${created.id}`;
       } else {
-        await updateNote({ notebookId, noteId: noteId!, body }).unwrap();
+        await updateNote({ notebookId, noteId: noteId!, body, version }).unwrap();
       }
     });
   };
@@ -236,7 +248,7 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
       backTo={`/notebooks/${notebookId}`}
       error={shownError}
       errorInActionBar
-      saving={saving}
+      saving={isSaving}
       showSaveBar={isNew || isDirty}
       onSubmit={(e) => {
         e.preventDefault();
@@ -255,14 +267,20 @@ function NotePageInner({ notebookId, noteId, isNew, navigate }: NotePageInnerPro
       }
     >
       <div className={styles.titleRow}>
-        <input
+        <SuggestedText
+          mine={form.title}
+          suggestion={fieldSuggestion('title')}
           className={styles.titleInput}
-          type="text"
-          value={form.title}
-          onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-          placeholder="Untitled note"
-          autoFocus={isNew}
-        />
+        >
+          <input
+            className={styles.titleInput}
+            type="text"
+            value={form.title}
+            onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+            placeholder="Untitled note"
+            autoFocus={isNew}
+          />
+        </SuggestedText>
         {!isNew && (
           <Menu
             onOpen={checkFlashcards}

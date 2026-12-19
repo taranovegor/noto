@@ -18,13 +18,15 @@ import {
   PRIORITY_OPTIONS,
   TASK_DRAFT_KEY,
 } from '../constants';
-import { toDateInputValue } from '../../../shared/utils';
+import { formatDate, toDateInputValue } from '../../../shared/utils';
 import {
   MarkdownEditor,
   MetaRow,
   InlineSelect,
   FormShell,
   AttachmentsList,
+  SuggestedText,
+  SuggestedValue,
 } from '../../../shared/components';
 import {
   useAutoResize,
@@ -57,6 +59,8 @@ function fromTask(task: TaskResponseDto): FormState {
   };
 }
 
+const TEXT_FIELDS: ReadonlyArray<keyof FormState> = ['note'];
+
 function normalizeForm(form: FormState): FormState {
   return { ...form, name: form.name.trim() };
 }
@@ -70,6 +74,7 @@ export function TaskPage() {
     data: task,
     isLoading: taskLoading,
     error: taskError,
+    refetch: refetchTask,
   } = useGetTaskQuery(taskId ?? '', { skip: isNew || !taskId });
   const { data: projects = [] } = useProjects();
   const [createTask, { isLoading: isCreating }] = useCreateTaskMutation();
@@ -98,21 +103,23 @@ export function TaskPage() {
 
   const attachments = isNew ? pendingAttachments : (task?.attachments ?? []);
 
-  useAutoResize(nameInputRef, form.name);
   const { restore, clear } = useDraftSave(TASK_DRAFT_KEY, form, isNew);
 
   const server = useMemo(() => (task ? fromTask(task) : null), [task]);
-  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+  const { isDirty, markSaved, save, saveButton, fieldSuggestion, isSaving } = useSaveTracking({
     form,
     setForm,
     server,
+    serverVersion: task?.version,
     serverUpdatedAt: task?.updatedAt,
+    textFields: TEXT_FIELDS,
     isNew,
     recordId: taskId,
     draftPrefix: TASK_DRAFT_KEY,
     normalize: normalizeForm,
     saving,
     onError: setSaveError,
+    onConflict: refetchTask,
   });
 
   useEffect(() => {
@@ -120,6 +127,13 @@ export function TaskPage() {
   }, [task]);
 
   useDraftRestore(isNew, restore, setForm, markSaved);
+
+  const nameSuggestion = fieldSuggestion('name');
+  // The name field leaves the page while its conflict shows; the empty value resizes it on return.
+  useAutoResize(nameInputRef, nameSuggestion ? '' : form.name);
+  const prioritySuggestion = fieldSuggestion('priority');
+  const deadlineSuggestion = fieldSuggestion('deadline');
+  const projectSuggestion = fieldSuggestion('projectId');
 
   const dateInputStyle = {
     '--input-color': form.deadline ? 'var(--color-text)' : 'var(--color-text-secondary)',
@@ -136,7 +150,7 @@ export function TaskPage() {
       return;
     }
 
-    await save(async (body) => {
+    await save(async (body, version) => {
       if (isNew) {
         const created = await createTask({
           name: body.name,
@@ -160,6 +174,7 @@ export function TaskPage() {
           note: body.note || null,
           projectId: body.projectId ?? null,
         },
+        version,
       }).unwrap();
     });
   };
@@ -257,7 +272,7 @@ export function TaskPage() {
       backTo="/tasks"
       error={saveError}
       errorInActionBar
-      saving={saving}
+      saving={isSaving}
       showSaveBar={isNew || isDirty}
       onSubmit={handleSave}
       extraActions={
@@ -274,15 +289,17 @@ export function TaskPage() {
     >
       <div className={styles.titleRow}>
         <div className={styles.nameColumn}>
-          <textarea
-            ref={nameInputRef}
-            value={form.name}
-            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-            placeholder="Untitled task"
-            autoFocus={isNew}
-            className={styles.nameInput}
-            rows={1}
-          />
+          <SuggestedText mine={form.name} suggestion={nameSuggestion} className={styles.nameInput}>
+            <textarea
+              ref={nameInputRef}
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="Untitled task"
+              autoFocus={isNew}
+              className={styles.nameInput}
+              rows={1}
+            />
+          </SuggestedText>
           {task?.code && <p className={styles.code}>{task.code}</p>}
         </div>
       </div>
@@ -302,6 +319,7 @@ export function TaskPage() {
             value={form.priority}
             emptyLabel="No priority"
             onChange={(v) => setForm((p) => ({ ...p, priority: v }))}
+            suggestion={prioritySuggestion && { ...prioritySuggestion, emptyLabel: 'No priority' }}
           />
         </MetaRow>
 
@@ -313,6 +331,17 @@ export function TaskPage() {
             className={`input-ghost ${styles.dateInput}`}
             style={dateInputStyle}
           />
+          {deadlineSuggestion && (
+            // With a time, the date reads as local midnight, not UTC: no day earlier in the west.
+            <SuggestedValue
+              {...deadlineSuggestion}
+              value={
+                deadlineSuggestion.value
+                  ? formatDate(`${deadlineSuggestion.value}T00:00`)
+                  : 'No deadline'
+              }
+            />
+          )}
         </MetaRow>
 
         <MetaRow label="Project" divider={false}>
@@ -329,6 +358,15 @@ export function TaskPage() {
               </option>
             ))}
           </select>
+          {projectSuggestion && (
+            <SuggestedValue
+              {...projectSuggestion}
+              value={
+                projects.find((project) => project.id === projectSuggestion.value)?.name ??
+                'No project'
+              }
+            />
+          )}
         </MetaRow>
       </div>
 

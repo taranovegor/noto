@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Component\IfMatch\Attribute\MapIfMatchVersion;
 use App\Component\Searcher\Attribute\MapSearch;
 use App\Component\Searcher\Dto\SearchQuery;
 use App\Component\Searcher\Model\Pagination;
@@ -11,10 +12,12 @@ use App\Dto\Memo\CreateMemoDto;
 use App\Dto\Memo\MemoResponseDto;
 use App\Dto\Memo\UpdateMemoDto;
 use App\Entity\Memo;
+use App\Exception\VersionConflictException;
 use App\Factory\Memo\MemoResponseDtoFactory;
 use App\Service\Attachment\AttachmentManager;
 use App\Service\Memo\MemoManager;
 use App\Service\Memo\MemoSearchDefinition;
+use App\Service\VersionedUpdater;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -35,6 +38,7 @@ final class MemoController extends AbstractController
         /** @var SearcherInterface<Memo> */
         private readonly SearcherInterface $searcher,
         private readonly MemoResponseDtoFactory $responseDtoFactory,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -184,6 +188,13 @@ final class MemoController extends AbstractController
                 required: true,
                 schema: new OA\Schema(type: 'string', format: 'uuid')
             ),
+            new OA\Parameter(
+                name: 'If-Match',
+                description: 'The memo version the client read, for example "3". Required when the request replaces a whole long text field.',
+                in: 'header',
+                required: false,
+                schema: new OA\Schema(type: 'string')
+            ),
         ],
         responses: [
             new OA\Response(
@@ -194,6 +205,16 @@ final class MemoController extends AbstractController
             new OA\Response(
                 response: Response::HTTP_NOT_FOUND,
                 description: 'Memo not found',
+                content: new OA\JsonContent(ref: '#/components/schemas/Error')
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_FAILED,
+                description: 'The memo changed since the version in If-Match. The body holds the current memo.',
+                content: new OA\JsonContent(ref: new Model(type: MemoResponseDto::class, groups: ['memo:read', 'attachment:read']))
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_REQUIRED,
+                description: 'A long text field is replaced without If-Match',
                 content: new OA\JsonContent(ref: '#/components/schemas/Error')
             ),
             new OA\Response(
@@ -208,13 +229,26 @@ final class MemoController extends AbstractController
             ),
         ]
     )]
-    public function update(Uuid $id, #[MapRequestPayload] UpdateMemoDto $dto): JsonResponse
+    public function update(Uuid $id, #[MapRequestPayload] UpdateMemoDto $dto, #[MapIfMatchVersion] ?int $version): JsonResponse
     {
         $memo = $this->memoManager->get($id);
-        $this->memoManager->update($memo, $dto);
-        $responseDto = $this->responseDtoFactory->create($memo);
+        $this->updater->assertIfMatchGiven($dto, $version);
 
-        return $this->json($responseDto, Response::HTTP_OK, context: [
+        try {
+            $this->updater->update(
+                $memo,
+                $version,
+                $dto,
+                [],
+                fn (UpdateMemoDto $changes) => $this->memoManager->update($memo, $changes),
+            );
+        } catch (VersionConflictException) {
+            return $this->json($this->responseDtoFactory->create($memo), Response::HTTP_PRECONDITION_FAILED, context: [
+                AbstractNormalizer::GROUPS => ['memo:read', 'attachment:read'],
+            ]);
+        }
+
+        return $this->json($this->responseDtoFactory->create($memo), Response::HTTP_OK, context: [
             AbstractNormalizer::GROUPS => ['memo:read', 'attachment:read'],
         ]);
     }

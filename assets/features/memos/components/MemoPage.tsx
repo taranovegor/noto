@@ -19,6 +19,8 @@ interface FormState {
   content: string;
 }
 
+const TEXT_FIELDS: ReadonlyArray<keyof FormState> = ['content'];
+
 function normalizeForm(form: FormState): FormState {
   return { content: form.content.trim() };
 }
@@ -32,6 +34,7 @@ export function MemoPage() {
     data: memo,
     isLoading,
     error: loadError,
+    refetch,
   } = useGetMemoQuery(memoId ?? '', { skip: isNew || !memoId });
 
   const [createMemo, { isLoading: isCreating }] = useCreateMemoMutation();
@@ -65,17 +68,20 @@ export function MemoPage() {
   const { restore, clear } = useDraftSave(MEMO_DRAFT_KEY, form, isNew);
 
   const server = useMemo(() => (memo ? { content: memo.content } : null), [memo]);
-  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+  const { isDirty, markSaved, save, saveButton, isSaving } = useSaveTracking({
     form,
     setForm,
     server,
+    serverVersion: memo?.version,
     serverUpdatedAt: memo?.updatedAt,
+    textFields: TEXT_FIELDS,
     isNew,
     recordId: memoId,
     draftPrefix: MEMO_DRAFT_KEY,
     normalize: normalizeForm,
     saving,
     onError: setError,
+    onConflict: refetch,
   });
 
   useDraftRestore(isNew, restore, setForm, markSaved);
@@ -86,7 +92,7 @@ export function MemoPage() {
       return;
     }
 
-    await save(async (body) => {
+    await save(async (body, version) => {
       if (isNew) {
         const created = await createMemo({
           ...body,
@@ -95,7 +101,7 @@ export function MemoPage() {
         clear();
         return `/memos/${created.id}`;
       } else {
-        await updateMemo({ id: memoId!, body }).unwrap();
+        await updateMemo({ id: memoId!, body, version }).unwrap();
       }
     });
   };
@@ -134,7 +140,7 @@ export function MemoPage() {
       backTo="/memos"
       error={shownError}
       errorInActionBar
-      saving={saving}
+      saving={isSaving}
       showSaveBar={isNew || isDirty}
       onSubmit={(e) => {
         e.preventDefault();

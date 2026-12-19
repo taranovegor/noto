@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Component\IfMatch\Attribute\MapIfMatchVersion;
 use App\Component\Searcher\Attribute\MapSearch;
 use App\Component\Searcher\Dto\SearchQuery;
 use App\Component\Searcher\Model\Pagination;
@@ -10,9 +11,11 @@ use App\Dto\Notebook\CreateNotebookDto;
 use App\Dto\Notebook\NotebookResponseDto;
 use App\Dto\Notebook\UpdateNotebookDto;
 use App\Entity\Notebook;
+use App\Exception\VersionConflictException;
 use App\Factory\Notebook\NotebookResponseDtoFactory;
 use App\Service\Notebook\NotebookManager;
 use App\Service\Notebook\NotebookSearchDefinition;
+use App\Service\VersionedUpdater;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -32,6 +35,7 @@ final class NotebookController extends AbstractController
         /** @var SearcherInterface<Notebook> */
         private readonly SearcherInterface $searcher,
         private readonly NotebookResponseDtoFactory $responseDtoFactory,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -180,6 +184,13 @@ final class NotebookController extends AbstractController
                 required: true,
                 schema: new OA\Schema(type: 'string', format: 'uuid')
             ),
+            new OA\Parameter(
+                name: 'If-Match',
+                description: 'The notebook version the client read, for example "3". Required when the request replaces a whole long text field.',
+                in: 'header',
+                required: false,
+                schema: new OA\Schema(type: 'string')
+            ),
         ],
         responses: [
             new OA\Response(
@@ -190,6 +201,16 @@ final class NotebookController extends AbstractController
             new OA\Response(
                 response: Response::HTTP_NOT_FOUND,
                 description: 'Notebook not found',
+                content: new OA\JsonContent(ref: '#/components/schemas/Error')
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_FAILED,
+                description: 'The notebook changed since the version in If-Match. The body holds the current notebook.',
+                content: new OA\JsonContent(ref: new Model(type: NotebookResponseDto::class, groups: ['notebook:read']))
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_REQUIRED,
+                description: 'A long text field is replaced without If-Match',
                 content: new OA\JsonContent(ref: '#/components/schemas/Error')
             ),
             new OA\Response(
@@ -207,11 +228,25 @@ final class NotebookController extends AbstractController
     public function update(
         #[MapEntity] Notebook $notebook,
         #[MapRequestPayload] UpdateNotebookDto $dto,
+        #[MapIfMatchVersion] ?int $version,
     ): JsonResponse {
-        $this->notebookManager->update($notebook, $dto);
-        $responseDto = $this->responseDtoFactory->create($notebook);
+        $this->updater->assertIfMatchGiven($dto, $version);
 
-        return $this->json($responseDto, Response::HTTP_OK, context: [
+        try {
+            $this->updater->update(
+                $notebook,
+                $version,
+                $dto,
+                [],
+                fn (UpdateNotebookDto $changes) => $this->notebookManager->update($notebook, $changes),
+            );
+        } catch (VersionConflictException) {
+            return $this->json($this->responseDtoFactory->create($notebook), Response::HTTP_PRECONDITION_FAILED, context: [
+                AbstractNormalizer::GROUPS => ['notebook:read'],
+            ]);
+        }
+
+        return $this->json($this->responseDtoFactory->create($notebook), Response::HTTP_OK, context: [
             AbstractNormalizer::GROUPS => ['notebook:read'],
         ]);
     }

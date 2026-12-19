@@ -5,6 +5,7 @@ export interface MemoResponseDto {
   content: string;
   createdAt: string;
   updatedAt: string;
+  version: number;
   attachments?: AttachmentResponseDto[];
 }
 

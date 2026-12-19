@@ -70,6 +70,19 @@ final readonly class TextEditsApplier
     }
 
     /**
+     * @return list<string> names of the editable text fields that the change DTO replaces whole
+     */
+    public function replacedFields(object $changes): array
+    {
+        $values = get_object_vars($changes);
+
+        return array_values(array_filter(
+            $this->editableFields($changes::class),
+            static fn (string $field): bool => null !== $values[$field],
+        ));
+    }
+
+    /**
      * @param class-string $class
      *
      * @return list<string> names of the properties marked with EditableText

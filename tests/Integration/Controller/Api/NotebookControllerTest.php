@@ -166,7 +166,7 @@ class NotebookControllerTest extends AuthenticatedApiTestCase
             'description' => 'Updated Description',
         ];
 
-        $client->request('PATCH', '/api/notebooks/'.$notebook->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data));
+        $client->request('PATCH', '/api/notebooks/'.$notebook->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$notebook->getVersion().'"'], json_encode($data));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
@@ -209,5 +209,48 @@ class NotebookControllerTest extends AuthenticatedApiTestCase
         $client->request('PATCH', '/api/notebooks/'.$nonExistentId, [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    // --- If-Match ---
+
+    public function testUpdateNotebookDescriptionRequiresIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $notebook = new Notebook('Title', 'Old Description');
+        $em->persist($notebook);
+        $em->flush();
+
+        $client->request('PATCH', '/api/notebooks/'.$notebook->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['description' => 'New Description']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_REQUIRED);
+        $em->clear();
+        $this->assertSame('Old Description', $em->find(Notebook::class, $notebook->id)->description);
+    }
+
+    public function testUpdateNotebookWithStaleIfMatchKeepsTheNotebook(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $notebook = new Notebook('Title', 'Old Description');
+        $em->persist($notebook);
+        $em->flush();
+        $staleVersion = $notebook->getVersion();
+
+        $notebook->description = 'Description from MCP';
+        $em->flush();
+
+        $client->request('PATCH', '/api/notebooks/'.$notebook->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$staleVersion.'"'], json_encode(['title' => 'My Title', 'description' => 'My Description']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame('Description from MCP', $response['description']);
+
+        $em->clear();
+        $stored = $em->find(Notebook::class, $notebook->id);
+        $this->assertSame('Title', $stored->title);
+        $this->assertSame('Description from MCP', $stored->description);
     }
 }

@@ -79,8 +79,16 @@ const memosApi = api.injectEndpoints({
       },
     }),
 
-    updateMemo: builder.mutation<MemoResponseDto, { id: string; body: UpdateMemoDto }>({
-      query: ({ id, body }) => ({ url: `/memos/${id}`, method: 'PATCH', body }),
+    updateMemo: builder.mutation<
+      MemoResponseDto,
+      { id: string; body: UpdateMemoDto; version?: number }
+    >({
+      query: ({ id, body, version }) => ({
+        url: `/memos/${id}`,
+        method: 'PATCH',
+        body,
+        headers: version === undefined ? undefined : { 'If-Match': `"${version}"` },
+      }),
       async onQueryStarted({ id, body }, { dispatch, queryFulfilled }) {
         const listPatch = dispatch(
           memosApi.util.updateQueryData('getMemos', null, (draft) => {

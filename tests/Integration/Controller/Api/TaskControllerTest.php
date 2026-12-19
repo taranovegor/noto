@@ -526,4 +526,82 @@ class TaskControllerTest extends AuthenticatedApiTestCase
         // Empty filter should be ignored
         $this->assertCount(1, $response['data']);
     }
+
+    // --- If-Match ---
+
+    public function testUpdateTaskNoteRequiresIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $task = new Task('Task');
+        $task->note = 'Old note';
+        $em->persist($task);
+        $em->flush();
+
+        $client->request('PATCH', '/api/tasks/'.$task->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['note' => 'New note']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_REQUIRED);
+        $em->clear();
+        $this->assertSame('Old note', $em->find(Task::class, $task->id)->note);
+    }
+
+    public function testUpdateTaskWithStaleIfMatchKeepsTheTask(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $task = new Task('Old name');
+        $em->persist($task);
+        $em->flush();
+        $staleVersion = $task->getVersion();
+
+        $task->name = 'Name from MCP';
+        $em->flush();
+
+        // A short field alone needs no version, but a stale one is still refused.
+        $client->request('PATCH', '/api/tasks/'.$task->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$staleVersion.'"'], json_encode(['name' => 'My name', 'priority' => 'high']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame('Name from MCP', $response['name']);
+        $this->assertSame($staleVersion + 1, $response['version']);
+
+        $em->clear();
+        $stored = $em->find(Task::class, $task->id);
+        $this->assertSame('Name from MCP', $stored->name);
+        $this->assertNull($stored->priority);
+    }
+
+    public function testUpdateTaskWithCurrentIfMatchSavesNote(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $task = new Task('Task');
+        $em->persist($task);
+        $em->flush();
+        $version = $task->getVersion();
+
+        $client->request('PATCH', '/api/tasks/'.$task->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$version.'"'], json_encode(['note' => 'New note']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame('New note', $response['note']);
+        $this->assertSame($version + 1, $response['version']);
+    }
+
+    public function testUpdateTaskRejectsWeakIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $task = new Task('Task');
+        $em->persist($task);
+        $em->flush();
+
+        $client->request('PATCH', '/api/tasks/'.$task->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => 'W/"'.$task->getVersion().'"'], json_encode(['name' => 'New name']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+    }
 }

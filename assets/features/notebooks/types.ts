@@ -7,6 +7,7 @@ export interface NotebookResponseDto {
   extractionInstructions: string | null;
   createdAt: string;
   updatedAt: string;
+  version: number;
 }
 
 export interface CreateNotebookDto {
@@ -28,6 +29,7 @@ export interface NoteResponseDto {
   content: string;
   createdAt: string;
   updatedAt: string;
+  version: number;
   attachments?: AttachmentResponseDto[];
 }
 

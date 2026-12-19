@@ -7,6 +7,8 @@ import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import { Mathematics } from '@tiptap/extension-mathematics';
 import { InternalLinkPaste } from './InternalLinkPaste';
+import { MergeConflict } from './MergeConflict';
+import { SuggestedDeletion, SuggestedInsertion, SuggestionPopover } from './Suggestion';
 import 'katex/dist/katex.min.css';
 
 interface MarkdownEditorProps {
@@ -46,6 +48,9 @@ export function MarkdownEditor({
       }),
       Mathematics,
       Markdown,
+      MergeConflict,
+      SuggestedInsertion,
+      SuggestedDeletion,
       InternalLinkPaste,
     ],
     content: value,
@@ -69,5 +74,10 @@ export function MarkdownEditor({
     }
   }, [editor, value]);
 
-  return <EditorContent editor={editor} />;
+  return (
+    <div style={{ position: 'relative' }}>
+      <EditorContent editor={editor} />
+      <SuggestionPopover editor={editor} />
+    </div>
+  );
 }

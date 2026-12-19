@@ -14,6 +14,7 @@ export interface TaskResponseDto {
   attachments?: AttachmentResponseDto[] | null;
   createdAt: string;
   updatedAt: string;
+  version: number;
 }
 
 export interface CreateTaskDto {

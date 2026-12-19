@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Component\IfMatch\Attribute\MapIfMatchVersion;
 use App\Component\Searcher\Attribute\MapSearch;
 use App\Component\Searcher\Dto\SearchQuery;
 use App\Component\Searcher\Model\Pagination;
@@ -11,10 +12,12 @@ use App\Dto\Task\CreateTaskDto;
 use App\Dto\Task\TaskResponseDto;
 use App\Dto\Task\UpdateTaskDto;
 use App\Entity\Task;
+use App\Exception\VersionConflictException;
 use App\Factory\Task\TaskResponseDtoFactory;
 use App\Service\Attachment\AttachmentManager;
 use App\Service\Task\TaskManager;
 use App\Service\Task\TaskSearchDefinition;
+use App\Service\VersionedUpdater;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -35,6 +38,7 @@ final class TaskController extends AbstractController
         /** @var SearcherInterface<Task> */
         private readonly SearcherInterface $searcher,
         private readonly TaskResponseDtoFactory $responseDtoFactory,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -189,6 +193,13 @@ final class TaskController extends AbstractController
                 required: true,
                 schema: new OA\Schema(type: 'string', format: 'uuid')
             ),
+            new OA\Parameter(
+                name: 'If-Match',
+                description: 'The task version the client read, for example "3". Required when the request replaces a whole long text field.',
+                in: 'header',
+                required: false,
+                schema: new OA\Schema(type: 'string')
+            ),
         ],
         responses: [
             new OA\Response(
@@ -199,6 +210,16 @@ final class TaskController extends AbstractController
             new OA\Response(
                 response: Response::HTTP_NOT_FOUND,
                 description: 'Task not found',
+                content: new OA\JsonContent(ref: '#/components/schemas/Error')
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_FAILED,
+                description: 'The task changed since the version in If-Match. The body holds the current task.',
+                content: new OA\JsonContent(ref: new Model(type: TaskResponseDto::class, groups: ['task:read', 'attachment:read']))
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_REQUIRED,
+                description: 'A long text field is replaced without If-Match',
                 content: new OA\JsonContent(ref: '#/components/schemas/Error')
             ),
             new OA\Response(
@@ -213,13 +234,26 @@ final class TaskController extends AbstractController
             ),
         ]
     )]
-    public function update(Uuid $id, #[MapRequestPayload] UpdateTaskDto $dto): JsonResponse
+    public function update(Uuid $id, #[MapRequestPayload] UpdateTaskDto $dto, #[MapIfMatchVersion] ?int $version): JsonResponse
     {
         $task = $this->taskManager->get($id);
-        $this->taskManager->update($task, $dto);
-        $responseDto = $this->responseDtoFactory->create($task);
+        $this->updater->assertIfMatchGiven($dto, $version);
 
-        return $this->json($responseDto, Response::HTTP_OK, context: [
+        try {
+            $this->updater->update(
+                $task,
+                $version,
+                $dto,
+                [],
+                fn (UpdateTaskDto $changes) => $this->taskManager->update($task, $changes),
+            );
+        } catch (VersionConflictException) {
+            return $this->json($this->responseDtoFactory->create($task), Response::HTTP_PRECONDITION_FAILED, context: [
+                AbstractNormalizer::GROUPS => ['task:read', 'attachment:read'],
+            ]);
+        }
+
+        return $this->json($this->responseDtoFactory->create($task), Response::HTTP_OK, context: [
             AbstractNormalizer::GROUPS => ['task:read', 'attachment:read'],
         ]);
     }

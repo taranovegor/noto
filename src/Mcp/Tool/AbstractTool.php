@@ -121,10 +121,9 @@ class AbstractTool extends AbstractMcpComponent
 
         /** @var TextEditsApplier $applier */
         $applier = $this->container->get('text_edits_applier');
-        foreach ($applier->editableFields($changes::class) as $field) {
-            if (null !== get_object_vars($changes)[$field]) {
-                throw new VersionRequiredException($field);
-            }
+        $replaced = $applier->replacedFields($changes);
+        if ([] !== $replaced) {
+            throw new VersionRequiredException($replaced[0]);
         }
     }
 

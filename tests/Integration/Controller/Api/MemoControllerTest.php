@@ -176,7 +176,7 @@ class MemoControllerTest extends AuthenticatedApiTestCase
             'content' => 'Updated Content',
         ];
 
-        $client->request('PATCH', '/api/memos/'.$note->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data));
+        $client->request('PATCH', '/api/memos/'.$note->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$note->getVersion().'"'], json_encode($data));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
@@ -398,5 +398,47 @@ class MemoControllerTest extends AuthenticatedApiTestCase
         $client->request('PATCH', '/api/memos/'.$nonExistentId, [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    // --- If-Match ---
+
+    public function testUpdateMemoContentRequiresIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $memo = new Memo('Old Content');
+        $em->persist($memo);
+        $em->flush();
+
+        $client->request('PATCH', '/api/memos/'.$memo->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['content' => 'New Content']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_REQUIRED);
+        $em->clear();
+        $this->assertSame('Old Content', $em->find(Memo::class, $memo->id)->getContent());
+    }
+
+    public function testUpdateMemoWithStaleIfMatchKeepsTheMemo(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+
+        $memo = new Memo('Old Content');
+        $em->persist($memo);
+        $em->flush();
+        $staleVersion = $memo->getVersion();
+
+        $client->request('PATCH', '/api/memos/'.$memo->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$staleVersion.'"'], json_encode(['content' => 'From MCP']));
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $client->request('PATCH', '/api/memos/'.$memo->id->toRfc4122(), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$staleVersion.'"'], json_encode(['content' => 'Mine']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame('From MCP', $response['content']);
+        $this->assertSame($staleVersion + 1, $response['version']);
+
+        $em->clear();
+        $this->assertSame('From MCP', $em->find(Memo::class, $memo->id)->getContent());
     }
 }

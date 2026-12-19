@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Component\IfMatch\Attribute\MapIfMatchVersion;
 use App\Component\Searcher\Attribute\MapSearch;
 use App\Component\Searcher\Dto\SearchQuery;
 use App\Component\Searcher\Model\Pagination;
@@ -12,10 +13,12 @@ use App\Dto\Note\UpdateNoteDto;
 use App\Entity\Attachment;
 use App\Entity\Note;
 use App\Entity\Notebook;
+use App\Exception\VersionConflictException;
 use App\Factory\Note\NoteResponseDtoFactory;
 use App\Service\Note\NoteFinder;
 use App\Service\Note\NoteManager;
 use App\Service\Note\NoteSearchDefinition;
+use App\Service\VersionedUpdater;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -35,6 +38,7 @@ final class NoteController extends AbstractController
         /** @var NoteFinder<Note> */
         private readonly NoteFinder $noteFinder,
         private readonly NoteResponseDtoFactory $responseDtoFactory,
+        private readonly VersionedUpdater $updater,
     ) {
     }
 
@@ -215,6 +219,13 @@ final class NoteController extends AbstractController
                 required: true,
                 schema: new OA\Schema(type: 'string', format: 'uuid')
             ),
+            new OA\Parameter(
+                name: 'If-Match',
+                description: 'The note version the client read, for example "3". Required when the request replaces a whole long text field.',
+                in: 'header',
+                required: false,
+                schema: new OA\Schema(type: 'string')
+            ),
         ],
         responses: [
             new OA\Response(
@@ -228,6 +239,16 @@ final class NoteController extends AbstractController
                 content: new OA\JsonContent(ref: '#/components/schemas/Error')
             ),
             new OA\Response(
+                response: Response::HTTP_PRECONDITION_FAILED,
+                description: 'The note changed since the version in If-Match. The body holds the current note.',
+                content: new OA\JsonContent(ref: new Model(type: NoteResponseDto::class, groups: ['note:read', 'attachment:read']))
+            ),
+            new OA\Response(
+                response: Response::HTTP_PRECONDITION_REQUIRED,
+                description: 'A long text field is replaced without If-Match',
+                content: new OA\JsonContent(ref: '#/components/schemas/Error')
+            ),
+            new OA\Response(
                 response: Response::HTTP_UNPROCESSABLE_ENTITY,
                 description: 'Validation failed',
                 content: new OA\JsonContent(ref: '#/components/schemas/ValidationError')
@@ -237,11 +258,25 @@ final class NoteController extends AbstractController
     public function update(
         #[MapEntity(mapping: ['notebookId' => 'notebook', 'id' => 'id'])] Note $note,
         #[MapRequestPayload] UpdateNoteDto $dto,
+        #[MapIfMatchVersion] ?int $version,
     ): JsonResponse {
-        $this->noteManager->update($note, $dto);
-        $responseDto = $this->responseDtoFactory->create($note);
+        $this->updater->assertIfMatchGiven($dto, $version);
 
-        return $this->json($responseDto, Response::HTTP_OK, context: [
+        try {
+            $this->updater->update(
+                $note,
+                $version,
+                $dto,
+                [],
+                fn (UpdateNoteDto $changes) => $this->noteManager->update($note, $changes),
+            );
+        } catch (VersionConflictException) {
+            return $this->json($this->responseDtoFactory->create($note), Response::HTTP_PRECONDITION_FAILED, context: [
+                AbstractNormalizer::GROUPS => ['note:read', 'attachment:read'],
+            ]);
+        }
+
+        return $this->json($this->responseDtoFactory->create($note), Response::HTTP_OK, context: [
             AbstractNormalizer::GROUPS => ['note:read', 'attachment:read'],
         ]);
     }

@@ -6,6 +6,7 @@ use App\Component\TextEdit\Dto\FieldEdit;
 use App\Component\TextEdit\Exception\TextEditException;
 use App\Component\TextEdit\TextEditsApplier;
 use App\Contract\VersionableInterface;
+use App\Exception\IfMatchRequiredException;
 use App\Exception\VersionConflictException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -20,6 +21,25 @@ readonly class VersionedUpdater
         private EntityManagerInterface $entityManager,
         private TextEditsApplier $textEditsApplier,
     ) {
+    }
+
+    /**
+     * Requires the version an API client read when the change DTO replaces a whole editable text field.
+     *
+     * @param ?int $version the version from the If-Match header, or null if the request has none
+     *
+     * @throws IfMatchRequiredException if an editable text field is replaced without a version
+     */
+    public function assertIfMatchGiven(object $changes, ?int $version): void
+    {
+        if (null !== $version) {
+            return;
+        }
+
+        $replaced = $this->textEditsApplier->replacedFields($changes);
+        if ([] !== $replaced) {
+            throw new IfMatchRequiredException($replaced[0]);
+        }
     }
 
     /**

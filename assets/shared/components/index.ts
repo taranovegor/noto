@@ -8,6 +8,8 @@ export { InlineSelect } from './InlineSelect';
 export { FormShell } from './FormShell';
 export { MetaRow } from './MetaRow';
 export { MarkdownEditor } from './MarkdownEditor';
+export { ConflictHover, SuggestedText, SuggestedValue } from './FieldSuggestion';
+export type { FieldSuggestionProps } from './FieldSuggestion';
 export { RelativeTime } from './RelativeTime';
 export { AttachmentsList } from './AttachmentsList';
 export { ListRow } from './ListRow';

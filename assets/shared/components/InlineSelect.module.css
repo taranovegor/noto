@@ -45,3 +45,9 @@
   color: var(--color-text);
   background-color: var(--color-hover);
 }
+
+/* The option set elsewhere while the user changed the field too. */
+.suggested {
+  outline: 1px dashed var(--green-400);
+  outline-offset: 2px;
+}

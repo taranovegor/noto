@@ -59,8 +59,16 @@ const notebooksApi = api.injectEndpoints({
       invalidatesTags: ['Notebooks'],
     }),
 
-    updateNotebook: builder.mutation<NotebookResponseDto, { id: string; body: UpdateNotebookDto }>({
-      query: ({ id, body }) => ({ url: `/notebooks/${id}`, method: 'PATCH', body }),
+    updateNotebook: builder.mutation<
+      NotebookResponseDto,
+      { id: string; body: UpdateNotebookDto; version?: number }
+    >({
+      query: ({ id, body, version }) => ({
+        url: `/notebooks/${id}`,
+        method: 'PATCH',
+        body,
+        headers: version === undefined ? undefined : { 'If-Match': `"${version}"` },
+      }),
       async onQueryStarted({ id, body }, { dispatch, queryFulfilled }) {
         const listPatch = dispatch(
           notebooksApi.util.updateQueryData('getNotebooks', null, (draft) => {
@@ -138,12 +146,13 @@ const notebooksApi = api.injectEndpoints({
 
     updateNote: builder.mutation<
       NoteResponseDto,
-      { notebookId: string; noteId: string; body: UpdateNoteDto }
+      { notebookId: string; noteId: string; body: UpdateNoteDto; version?: number }
     >({
-      query: ({ notebookId, noteId, body }) => ({
+      query: ({ notebookId, noteId, body, version }) => ({
         url: `/notebooks/${notebookId}/notes/${noteId}`,
         method: 'PATCH',
         body,
+        headers: version === undefined ? undefined : { 'If-Match': `"${version}"` },
       }),
       async onQueryStarted({ notebookId, noteId, body }, { dispatch, queryFulfilled }) {
         const listPatch = dispatch(

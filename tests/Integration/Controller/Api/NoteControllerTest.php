@@ -233,7 +233,7 @@ class NoteControllerTest extends AuthenticatedApiTestCase
             'content' => 'Updated Content',
         ];
 
-        $client->request('PATCH', $this->noteUrl($notebook, $note), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($data));
+        $client->request('PATCH', $this->noteUrl($notebook, $note), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$note->getVersion().'"'], json_encode($data));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $response = json_decode($client->getResponse()->getContent(), true);
@@ -263,6 +263,75 @@ class NoteControllerTest extends AuthenticatedApiTestCase
 
         $this->assertEquals('Updated Title', $response['title']);
         $this->assertEquals('Old Content', $response['content']);
+    }
+
+    public function testUpdateNoteContentRequiresIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+        $notebook = $this->createNotebook();
+
+        $note = new Note($notebook, 'Title', 'Old Content');
+        $em->persist($note);
+        $em->flush();
+
+        $client->request('PATCH', $this->noteUrl($notebook, $note), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['content' => 'New Content']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_REQUIRED);
+        $em->clear();
+        $this->assertSame('Old Content', $em->find(Note::class, $note->id)->content);
+    }
+
+    public function testUpdateNoteWithStaleIfMatchReturnsCurrentNote(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+        $notebook = $this->createNotebook();
+
+        $note = new Note($notebook, 'Title', 'Old Content');
+        $em->persist($note);
+        $em->flush();
+        $staleVersion = $note->getVersion();
+
+        $note->content = "Old Content\nLine from MCP";
+        $em->flush();
+
+        $client->request('PATCH', $this->noteUrl($notebook, $note), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"'.$staleVersion.'"'], json_encode(['content' => 'My Content']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PRECONDITION_FAILED);
+        $response = json_decode($client->getResponse()->getContent(), true);
+        $this->assertSame("Old Content\nLine from MCP", $response['content']);
+        $this->assertSame($staleVersion + 1, $response['version']);
+    }
+
+    public function testUpdateNoteRejectsMalformedIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+        $notebook = $this->createNotebook();
+
+        $note = new Note($notebook, 'Title', 'Content');
+        $em->persist($note);
+        $em->flush();
+
+        $client->request('PATCH', $this->noteUrl($notebook, $note), [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_IF_MATCH' => '"abc"'], json_encode(['content' => 'New Content']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+    }
+
+    public function testUpdateNoteTitleNeedsNoIfMatch(): void
+    {
+        $client = $this->getAuthenticatedClient();
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+        $notebook = $this->createNotebook();
+
+        $note = new Note($notebook, 'Old Title', 'Content');
+        $em->persist($note);
+        $em->flush();
+
+        $client->request('PATCH', $this->noteUrl($notebook, $note), [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['title' => 'New Title']));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
     }
 
     public function testUpdateNonExistentNote(): void

@@ -42,8 +42,16 @@ const tasksApi = api.injectEndpoints({
       invalidatesTags: ['Tasks'],
     }),
 
-    updateTask: builder.mutation<TaskResponseDto, { id: string; body: UpdateTaskDto }>({
-      query: ({ id, body }) => ({ url: `/tasks/${id}`, method: 'PATCH', body }),
+    updateTask: builder.mutation<
+      TaskResponseDto,
+      { id: string; body: UpdateTaskDto; version?: number }
+    >({
+      query: ({ id, body, version }) => ({
+        url: `/tasks/${id}`,
+        method: 'PATCH',
+        body,
+        headers: version === undefined ? undefined : { 'If-Match': `"${version}"` },
+      }),
       invalidatesTags: (_, __, { id }) => [{ type: 'Tasks', id }, 'Tasks'],
       async onQueryStarted({ id, body }, { dispatch, queryFulfilled }) {
         const patchResult = dispatch(

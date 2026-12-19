@@ -8,7 +8,7 @@ import {
 } from '../store/api';
 import { useDraftSave, useDraftRestore, useSaveTracking } from '../../../shared/hooks';
 import { useActionBar } from '../../../layout/ActionBarContext';
-import { FormShell } from '../../../shared/components';
+import { FormShell, SuggestedText } from '../../../shared/components';
 import { NOTEBOOK_DRAFT_KEY } from '../constants';
 import { NotebookPageSkeleton } from './NotebookPageSkeleton';
 import styles from './NotebookPage.module.css';
@@ -18,6 +18,8 @@ interface FormState {
   description: string;
   extractionInstructions: string;
 }
+
+const TEXT_FIELDS: ReadonlyArray<keyof FormState> = ['description', 'extractionInstructions'];
 
 function normalizeForm(form: FormState): FormState {
   return {
@@ -36,6 +38,7 @@ export function NotebookEditPage() {
     data: notebook,
     isLoading,
     error: loadError,
+    refetch,
   } = useGetNotebookQuery(notebookId ?? '', { skip: isNew || !notebookId });
 
   const [createNotebook, { isLoading: isCreating }] = useCreateNotebookMutation();
@@ -62,17 +65,20 @@ export function NotebookEditPage() {
         : null,
     [notebook],
   );
-  const { isDirty, markSaved, save, saveButton } = useSaveTracking({
+  const { isDirty, markSaved, save, saveButton, fieldSuggestion, isSaving } = useSaveTracking({
     form,
     setForm,
     server,
+    serverVersion: notebook?.version,
     serverUpdatedAt: notebook?.updatedAt,
+    textFields: TEXT_FIELDS,
     isNew,
     recordId: notebookId,
     draftPrefix: NOTEBOOK_DRAFT_KEY,
     normalize: normalizeForm,
     saving,
     onError: setError,
+    onConflict: refetch,
   });
 
   useDraftRestore(isNew, restore, setForm, markSaved);
@@ -83,14 +89,14 @@ export function NotebookEditPage() {
       return;
     }
 
-    await save(async (body) => {
+    await save(async (body, version) => {
       const request = { ...body, extractionInstructions: body.extractionInstructions || null };
       if (isNew) {
         const created = await createNotebook(request).unwrap();
         clear();
         return `/notebooks/${created.id}`;
       }
-      await updateNotebook({ id: notebookId, body: request }).unwrap();
+      await updateNotebook({ id: notebookId, body: request, version }).unwrap();
       return `/notebooks/${notebookId}`;
     });
   };
@@ -123,7 +129,7 @@ export function NotebookEditPage() {
       backTo={isNew ? '/notebooks' : `/notebooks/${notebookId}`}
       error={shownError}
       errorInActionBar
-      saving={saving}
+      saving={isSaving}
       showSaveBar={isNew || isDirty}
       onSubmit={(e) => {
         e.preventDefault();
@@ -131,14 +137,20 @@ export function NotebookEditPage() {
       }}
     >
       <div className={styles.form}>
-        <input
+        <SuggestedText
+          mine={form.title}
+          suggestion={fieldSuggestion('title')}
           className={styles.titleInput}
-          type="text"
-          value={form.title}
-          onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-          placeholder="Untitled notebook"
-          autoFocus={isNew}
-        />
+        >
+          <input
+            className={styles.titleInput}
+            type="text"
+            value={form.title}
+            onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+            placeholder="Untitled notebook"
+            autoFocus={isNew}
+          />
+        </SuggestedText>
 
         <textarea
           className={styles.descriptionInput}
