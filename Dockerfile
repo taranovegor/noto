@@ -9,7 +9,7 @@ COPY vite.config.ts tsconfig.json ./
 COPY assets ./assets
 RUN npm run build
 
-FROM php:8.4.27-cli-trixie AS base
+FROM php:8.4-cli-trixie AS base
 
 ARG UID=1000
 ARG GID=1000
