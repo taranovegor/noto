@@ -1,4 +1,5 @@
 import type { ValidationErrorResponse, ValidationViolation, ApiErrorResponse } from '../types/api';
+import { isSessionExpired } from './session';
 
 interface ParseErrorResult {
   message: string;
@@ -32,6 +33,10 @@ export function parseError(err: unknown): ParseErrorResult {
   }
 
   const e = err as Record<string, unknown>;
+
+  if (isSessionExpired(err)) {
+    return { message: 'Your session has expired. Reload the page to sign in.', violations: [] };
+  }
 
   if (isFetchError(err)) {
     if (err.status === 422 && isValidationError(err.data)) {

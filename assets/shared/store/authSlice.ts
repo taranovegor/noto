@@ -8,6 +8,8 @@ export interface AuthState {
   isLoading: boolean;
   error: string | null;
   isInitialized: boolean;
+  /** True when the current user could not be loaded because the server did not answer. */
+  isUnreachable: boolean;
   centrifugoConfig: CentrifugoConfig | null;
 }
 
@@ -16,6 +18,7 @@ const initialState: AuthState = {
   isLoading: false,
   error: null,
   isInitialized: false,
+  isUnreachable: false,
   centrifugoConfig: null,
 };
 
@@ -43,9 +46,19 @@ const authSlice = createSlice({
     setIsInitialized: (state, action: PayloadAction<boolean>) => {
       state.isInitialized = action.payload;
     },
+    setIsUnreachable: (state, action: PayloadAction<boolean>) => {
+      state.isUnreachable = action.payload;
+    },
   },
 });
 
 export const authReducer = authSlice.reducer;
-export const { setUser, setIsLoading, setError, logout, setCentrifugoConfig, setIsInitialized } =
-  authSlice.actions;
+export const {
+  setUser,
+  setIsLoading,
+  setError,
+  logout,
+  setCentrifugoConfig,
+  setIsInitialized,
+  setIsUnreachable,
+} = authSlice.actions;

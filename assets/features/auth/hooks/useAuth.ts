@@ -7,10 +7,13 @@ interface UseAuthReturn {
   isLoading: boolean;
   error: string | null;
   isInitialized: boolean;
+  isUnreachable: boolean;
 }
 
 export function useAuth(): UseAuthReturn {
-  const { user, isLoading, error, isInitialized } = useAppSelector((state) => state.auth);
+  const { user, isLoading, error, isInitialized, isUnreachable } = useAppSelector(
+    (state) => state.auth,
+  );
 
   return {
     user,
@@ -18,5 +21,6 @@ export function useAuth(): UseAuthReturn {
     isLoading,
     error,
     isInitialized,
+    isUnreachable,
   };
 }

@@ -10,6 +10,7 @@ import {
   setIsLoading,
   setError,
   setCentrifugoConfig,
+  setIsUnreachable,
 } from './shared/store/authSlice';
 import { useAuth } from './features/auth/hooks/useAuth';
 import { App } from './layout/App';
@@ -30,6 +31,7 @@ import { TASKS_ROUTE } from './features/auth';
 import { authApi } from './features/auth/store/api';
 import { usePushSource } from './features/pushes';
 import { store } from './shared/store';
+import { isSessionExpired } from './shared/utils';
 
 const TaskPage = React.lazy(() =>
   import('./features/tasks/components/TaskPage').then((m) => ({ default: m.TaskPage })),
@@ -66,17 +68,56 @@ const ReviewCardsPage = React.lazy(() =>
   import('./features/flashcards').then((m) => ({ default: m.ReviewCardsPage })),
 );
 
+/** Pauses before each repeat of the current user request, in ms. */
+const USER_RETRY_DELAYS = [1000, 3000];
+
+/**
+ * True for errors where the server gave no answer about the user: a lost network,
+ * a timeout, a server error or an expired session that a reload did not fix.
+ */
+function isUnreachableError(err: unknown): boolean {
+  if (isSessionExpired(err)) return true;
+
+  const status = (err as { status?: unknown } | null)?.status;
+
+  return (
+    status === 'FETCH_ERROR' ||
+    status === 'TIMEOUT_ERROR' ||
+    (typeof status === 'number' && status >= 500)
+  );
+}
+
 // Auth initializer component - runs on app mount
 function AuthInitializer() {
   const dispatch = useAppDispatch();
   const { isInitialized } = useAuth();
 
   useEffect(() => {
+    // A short network failure must not look like a missing account, so the request repeats.
+    const fetchCurrentUser = async () => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await dispatch(
+            authApi.endpoints.getCurrentUser.initiate(undefined, {
+              forceRefetch: true,
+              subscribe: false,
+            }),
+          ).unwrap();
+        } catch (error) {
+          const delay = USER_RETRY_DELAYS[attempt];
+          if (delay === undefined || isSessionExpired(error) || !isUnreachableError(error)) {
+            throw error;
+          }
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+    };
+
     const initAuth = async () => {
       dispatch(setIsLoading(true));
 
       try {
-        const user = await dispatch(authApi.endpoints.getCurrentUser.initiate()).unwrap();
+        const user = await fetchCurrentUser();
         dispatch(setUser(user));
 
         try {
@@ -90,6 +131,7 @@ function AuthInitializer() {
       } catch (error) {
         console.error('Failed to fetch user:', error);
         dispatch(setError('Failed to fetch user'));
+        dispatch(setIsUnreachable(isUnreachableError(error)));
       } finally {
         dispatch(setIsLoading(false));
         dispatch(setIsInitialized(true));
